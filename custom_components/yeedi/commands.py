@@ -24,8 +24,9 @@ from deebot_client.commands.json.common import (
     ExecuteCommand,
     JsonCommandWithMessageHandling,
 )
+from deebot_client.commands.json.life_span import GetLifeSpan
 from deebot_client.commands.json.map import GetMapSet
-from deebot_client.events import MapSetType
+from deebot_client.events import LifeSpan, MapSetType
 from deebot_client.events.map import CachedMapInfoEvent, Map, MapSubsetEvent
 from deebot_client.message import HandlingResult, HandlingState, MessageBodyDataDict
 from deebot_client.messages.json.map import OnMapInfoV2
@@ -256,3 +257,44 @@ class CleanAreaV2OrCleanArea(_WithFallback, CleanAreaV2):
     def _fallback(self) -> Command:
         return CleanArea(*self._area_args)
 
+
+
+class GetLifeSpanOrEach(GetLifeSpan):
+    """``getLifeSpan`` for several components, or one request per component.
+
+    A robot rejects the whole request when it does not know one of the components:
+    the yeedi M12 Pro+ (class 6801mm) answers ``{"code": 20004, "msg": "call
+    ManipulateFavoriteMap service error"}`` to the twelve components of the DEEBOT
+    T90 Omni sheet, because of ``dustBucket``, ``dustContainerFilter`` and
+    ``heavyDutyCleaningSolution``, while it answers each of the nine others alone.
+    Asking for the components one by one keeps the ones the robot knows; the others
+    fail alone, quietly, and their entities stay unavailable.
+    """
+
+    def __init__(self, life_spans: list[LifeSpan] | tuple[LifeSpan, ...]) -> None:
+        super().__init__(life_spans)
+        self._life_spans = tuple(life_spans)
+
+    def _handle_response(
+        self, event_bus: EventBus, response: dict[str, Any]
+    ) -> HandlingResult:
+        resp = response.get("resp", response) if response.get("ret") == "ok" else None
+        body = resp.get("body") if isinstance(resp, dict) else None
+        code = body.get("code") if isinstance(body, dict) else None
+        if code in (None, 0):
+            return super()._handle_response(event_bus, response)
+        if len(self._life_spans) > 1:
+            _LOGGER.debug(
+                "getLifeSpan refused (%s), asking for each component alone", code
+            )
+            # SUCCESS so that deebot-client runs the requested commands.
+            return HandlingResult(
+                HandlingState.SUCCESS,
+                requested_commands=[GetLifeSpanOrEach([c]) for c in self._life_spans],
+            )
+        _LOGGER.debug(
+            "Lifespan component %s not supported by the robot (%s)",
+            self._life_spans[0].value,
+            code,
+        )
+        return HandlingResult(HandlingState.FAILED)

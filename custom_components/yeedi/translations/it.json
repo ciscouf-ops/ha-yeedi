@@ -110,6 +110,12 @@
       "lifespan_side_brush": {
         "name": "Spazzola laterale"
       },
+      "lifespan_dust_bag": {
+        "name": "Sacchetto della polvere"
+      },
+      "lifespan_round_mop": {
+        "name": "Panno mop"
+      },
       "current_room": {
         "name": "Stanza attuale"
       },
@@ -225,6 +231,12 @@
       },
       "reset_lifespan_side_brush": {
         "name": "Azzera usura spazzola laterale"
+      },
+      "reset_lifespan_dust_bag": {
+        "name": "Azzera usura sacchetto della polvere"
+      },
+      "reset_lifespan_round_mop": {
+        "name": "Azzera usura panno mop"
       },
       "station_wash_mop": {
         "name": "Lava il panno"

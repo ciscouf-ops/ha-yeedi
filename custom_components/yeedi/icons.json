@@ -18,6 +18,12 @@
       },
       "reset_lifespan_side_brush": {
         "default": "mdi:broom"
+      },
+      "reset_lifespan_dust_bag": {
+        "default": "mdi:delete-variant"
+      },
+      "reset_lifespan_round_mop": {
+        "default": "mdi:water"
       }
     },
     "switch": {

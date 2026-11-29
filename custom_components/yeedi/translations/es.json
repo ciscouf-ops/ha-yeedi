@@ -110,6 +110,12 @@
       "lifespan_side_brush": {
         "name": "Cepillo lateral"
       },
+      "lifespan_dust_bag": {
+        "name": "Bolsa de polvo"
+      },
+      "lifespan_round_mop": {
+        "name": "Mopa"
+      },
       "current_room": {
         "name": "Habitación actual"
       },
@@ -225,6 +231,12 @@
       },
       "reset_lifespan_side_brush": {
         "name": "Reiniciar desgaste del cepillo lateral"
+      },
+      "reset_lifespan_dust_bag": {
+        "name": "Reiniciar desgaste de la bolsa de polvo"
+      },
+      "reset_lifespan_round_mop": {
+        "name": "Reiniciar desgaste de la mopa"
       },
       "station_wash_mop": {
         "name": "Lavar la mopa"

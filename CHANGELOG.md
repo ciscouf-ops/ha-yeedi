@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### yeedi M12 Pro+ (class 6801mm)
+- **Known model**, no longer in experimental mode: M16 Infinity base (DEEBOT T90 Omni sheet), `clean_V2` first with `clean` as the fallback. Checked on a real robot, firmware 1.70.0, omni station: every query of the sheet is answered, `getCleanInfo` is "rcp not support" and `getCleanInfo_V2` works.
+- **Consumables now work.** The robot refused the whole `getLifeSpan` list (code 20004, "call ManipulateFavoriteMap service error") because of three components it does not have (`dustBucket`, `dustContainerFilter`, `heavyDutyCleaningSolution`), so main brush, filter and side brush stayed unknown. Its sheet now asks for the nine it answers.
+
+### Consumables
+- **Lifespan fallback:** when a robot refuses a list of components, each one is asked alone, so the ones it knows still report. Used by the M16 Infinity, the M12 Pro+ and experimental mode.
+- **Dust bag and mop pad** lifespan sensors and reset buttons, on the robots whose sheet has them (M16 Infinity, M12 Pro+ and experimental mode).
+
+### Other
+- **Device model from the model table**: the cloud names some robots just "yeedi", so the device page now shows the model name ha-yeedi knows ("yeedi M12 Pro+"), and the cloud name only for an unknown class.
+
 ## 0.2.14
 
 ### Mop-washing stations (M16 Infinity)

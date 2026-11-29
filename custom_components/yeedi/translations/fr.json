@@ -110,6 +110,12 @@
       "lifespan_side_brush": {
         "name": "Brosse latérale"
       },
+      "lifespan_dust_bag": {
+        "name": "Sac à poussière"
+      },
+      "lifespan_round_mop": {
+        "name": "Serpillière"
+      },
       "current_room": {
         "name": "Pièce en cours"
       },
@@ -225,6 +231,12 @@
       },
       "reset_lifespan_side_brush": {
         "name": "Réinitialiser l’usure de la brosse latérale"
+      },
+      "reset_lifespan_dust_bag": {
+        "name": "Réinitialiser l’usure du sac à poussière"
+      },
+      "reset_lifespan_round_mop": {
+        "name": "Réinitialiser l’usure de la serpillière"
       },
       "station_wash_mop": {
         "name": "Laver la serpillière"

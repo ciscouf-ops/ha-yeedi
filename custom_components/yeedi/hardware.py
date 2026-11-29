@@ -116,6 +116,7 @@ from .commands import (
     CleanV2OrClean,
     CleanAreaV2OrCleanArea,
     EmptyDustbin,
+    GetLifeSpanOrEach,
     GetMapInfoV2,
     OnYeediMapInfoV2,
     StationActionOrEmptyDustbin,
@@ -273,7 +274,17 @@ _EMPTY_WITH_ACT = {"mnx7f4"}
 # like the DEEBOT T80 Omni.
 
 
-def _on_t90_omni(action: CapabilityCleanAction) -> StaticDeviceInfo:
+def _on_t90_omni(
+    action: CapabilityCleanAction,
+    life_spans: tuple[LifeSpan, ...] | None = None,
+) -> StaticDeviceInfo:
+    """T90 Omni sheet with the yeedi fallbacks.
+
+    ``life_spans`` narrows the components to the ones the robot is known to answer;
+    without it the twelve components of the T90 are kept. Either way they are asked
+    with ``GetLifeSpanOrEach``, which asks for them one by one if the robot refuses
+    the list (it refuses the whole list for one component it does not know).
+    """
     info = _deebot_t90_pro_omni.get_device_info()
     caps = info.capabilities
     station = caps.station
@@ -282,16 +293,51 @@ def _on_t90_omni(action: CapabilityCleanAction) -> StaticDeviceInfo:
             station,
             action=replace(station.action, execute=StationActionOrEmptyDustbin),
         )
+    types = life_spans if life_spans is not None else tuple(caps.life_span.types)
+    life_span = replace(caps.life_span, types=types, get=[GetLifeSpanOrEach(types)])
     return replace(
         info,
         capabilities=replace(
-            caps, clean=replace(caps.clean, action=action), station=station
+            caps,
+            clean=replace(caps.clean, action=action),
+            life_span=life_span,
+            station=station,
         ),
     )
 
 
 def _m16_infinity() -> StaticDeviceInfo:
     return _on_t90_omni(CapabilityCleanAction(command=CleanV2, area=CleanAreaV2))
+
+
+# Components the yeedi M12 Pro+ (class 6801mm, firmware 1.70.0) answers to
+# ``getLifeSpan``, each asked alone on a real robot. It refuses dustBucket,
+# dustContainerFilter, heavyDutyCleaningSolution and dModule (code 20004).
+_M12_PRO_PLUS_LIFE_SPANS = (
+    LifeSpan.BRUSH,
+    LifeSpan.CLEANING_SOLUTION,
+    LifeSpan.DUST_BAG,
+    LifeSpan.FILTER,
+    LifeSpan.MOP_WASHING_TRAY,
+    LifeSpan.ROUND_MOP,
+    LifeSpan.SIDE_BRUSH,
+    LifeSpan.STRAINER,
+    LifeSpan.UNIT_CARE,
+)
+
+
+def _m12_pro_plus() -> StaticDeviceInfo:
+    """yeedi M12 Pro+: omni station (dust bag, mop washing), on the T90 Omni base.
+
+    Checked on a real robot: every query of the T90 sheet is answered except the
+    lifespan list, and ``getCleanInfo`` is "rcp not support" while
+    ``getCleanInfo_V2`` works, so it is a ``clean_V2`` robot; ``clean`` is kept as the
+    fallback since starting a cleaning was not tried.
+    """
+    return _on_t90_omni(
+        CapabilityCleanAction(command=CleanV2OrClean, area=CleanAreaV2OrCleanArea),
+        life_spans=_M12_PRO_PLUS_LIFE_SPANS,
+    )
 
 
 def experimental_device_info() -> StaticDeviceInfo:
@@ -307,7 +353,7 @@ def experimental_device_info() -> StaticDeviceInfo:
     )
 
 
-_BASED_ON = {"4e64gs": _m16_infinity}
+_BASED_ON = {"4e64gs": _m16_infinity, "6801mm": _m12_pro_plus}
 YEEDI_MODELS: dict[str, tuple[str, str]] = {
     "04z443": ("yeedi vac max", "empty"),  # station sold separately: entities behind the option
     "h041es": ("yeedi vac hybrid", "empty"),
@@ -320,6 +366,8 @@ YEEDI_MODELS: dict[str, tuple[str, str]] = {
     "zwvyi2": ("yeedi mop station pro", "mop"),
     # Not checked on a real robot yet (issue #2): see _BASED_ON.
     "4e64gs": ("yeedi M16 Infinity", "empty"),
+    # Checked on a real robot (firmware 1.70.0, omni station): see _m12_pro_plus.
+    "6801mm": ("yeedi M12 Pro+", "empty"),
 }
 
 
