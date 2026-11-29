@@ -92,6 +92,17 @@ function eq(a, b, what) { if (norm(a) !== norm(b)) throw new Error(`${what}: ${n
     await page.close();
   });
 
+  await test('battery: percentage next to the icon, hidden with show.battery_percent', async () => {
+    let { page } = await open(browser, 'vac_max');
+    eq(await root(page, '.status .bat'), 1, 'icon');
+    eq(await root(page, '.status .pct'), 1, 'percentage');
+    await page.close();
+    ({ page } = await open(browser, 'vac_max', { show: { battery_percent: false } }));
+    eq(await root(page, '.status .bat'), 1, 'icon still there');
+    eq(await root(page, '.status .pct'), 0, 'no percentage');
+    await page.close();
+  });
+
   await test('M12 Pro+: slider, station row, no tank alert', async () => {
     const { page, errors } = await open(browser, 'm12_pro_plus');
     eq(errors, [], 'errors');

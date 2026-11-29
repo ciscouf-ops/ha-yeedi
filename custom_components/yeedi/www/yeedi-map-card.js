@@ -7,9 +7,9 @@
  *   room_names:              # optional, room id -> name
  *     2: Living room
  *   show:                    # optional, everything is shown by default
- *     name: false            #   hide one part: name, status, battery, tanks, map,
- *     trace: false           #   room_names, restrictions, dock, robot, trace, buttons,
- *                            #   zone, suction, water, station, footer
+ *     name: false            #   hide one part: name, status, battery, battery_percent,
+ *     trace: false           #   tanks, map, room_names, restrictions, dock, robot, trace,
+ *                            #   buttons, zone, suction, water, station, footer
  *
  * Draws the rooms reported by the robot, the dock, the robot and the trace of the
  * current cleaning. Tap rooms to choose them (the numbers give the order), then
@@ -131,7 +131,7 @@ function pointInPolygon(x, y, poly) {
 
 // Parts of the card that can be hidden (show: {key: false}). The keys of the
 // second group are the ones the older option "controls: false" used to hide.
-const SHOW_KEYS = ['name', 'status', 'battery', 'tanks', 'map', 'room_names', 'restrictions', 'dock', 'robot', 'trace'];
+const SHOW_KEYS = ['name', 'status', 'battery', 'battery_percent', 'tanks', 'map', 'room_names', 'restrictions', 'dock', 'robot', 'trace'];
 const CONTROL_KEYS = ['buttons', 'zone', 'suction', 'water', 'station', 'footer'];
 // Parts shown only when asked for (show: {history: true}).
 const OFF_KEYS = ['history'];
@@ -389,14 +389,16 @@ class YeediMapCard extends HTMLElement {
       const charging = docked && pct < 100;
       // Colour: charging = blue, full/ok = green, getting low = orange, needs charging = red.
       const tone = charging ? 'charging' : pct >= 50 ? 'ok' : pct >= 20 ? 'low' : 'empty';
-      // A small drawn battery (the fill is the level), the percentage written next to it in plain text.
+      // A small drawn battery (the fill is the level), the percentage written next to it in plain text
+      // unless show.battery_percent is false (then the percentage is only in the tooltip).
       const w = Math.round(36 * pct / 100);
       const bolt = charging ? '<path class="bolt" d="M21.5 1.5 L17.5 9 H20.5 L19 14.5 L24 7 H21 Z"/>' : '';
-      bat = `<span class="batt"><svg class="bat ${tone}" viewBox="0 0 44 16" width="26" height="10" aria-hidden="true">
+      const txt = this._show('battery_percent');
+      bat = `<span class="batt" title="${pct} %"${txt ? '' : ` role="img" aria-label="${pct} %"`}><svg class="bat ${tone}" viewBox="0 0 44 16" width="26" height="10" aria-hidden="true">
         <rect class="shell" x="0.5" y="0.5" width="39" height="15" rx="3"/>
         <rect class="tip" x="40.5" y="5" width="3" height="6" rx="1"/>
         <rect class="fill" x="2" y="2" width="${w}" height="12" rx="2"/>${bolt}
-      </svg><span class="pct">${pct} %</span></span>`;
+      </svg>${txt ? `<span class="pct">${pct} %</span>` : ''}</span>`;
     }
     // Water tanks of a mop-washing station: only shown when something has to be done.
     const tanks = [[r.cleanEmpty, 'mdi:water-off-outline', text.clean_empty], [r.dirtyFull, 'mdi:water-alert-outline', text.dirty_full]]
@@ -1031,31 +1033,31 @@ const STYLE = `
 
 const EDITOR_TEXT = {
   en: { title: "Title", show: "What the card shows",
-    parts: {"history": "Recent cleanings (off by default)", "name": "Name", "status": "State", "battery": "Battery", "tanks": "Station water tank alerts", "map": "Map", "room_names": "Room names on the map", "restrictions": "No-mop zones and virtual walls", "dock": "Dock on the map", "robot": "Robot on the map", "trace": "Cleaning trace", "buttons": "Clean, pause and dock buttons", "zone": "Zone button", "suction": "Suction", "water": "Water", "station": "Station buttons", "footer": "Last cleaning / progress"},
+    parts: {"history": "Recent cleanings (off by default)", "name": "Name", "status": "State", "battery": "Battery", "battery_percent": "Battery percentage", "tanks": "Station water tank alerts", "map": "Map", "room_names": "Room names on the map", "restrictions": "No-mop zones and virtual walls", "dock": "Dock on the map", "robot": "Robot on the map", "trace": "Cleaning trace", "buttons": "Clean, pause and dock buttons", "zone": "Zone button", "suction": "Suction", "water": "Water", "station": "Station buttons", "footer": "Last cleaning / progress"},
     rooms: 'Rename rooms on this card only (optional)',
     rooms_help: 'Normally leave these empty: the card shows the Home Assistant area each room is associated with (vacuum entity settings → Clean rooms), or else the name from the robot. Type a name here only to override it on this card.', waiting: 'Waiting for the robot’s rooms…' },
   fr: { title: "Titre", show: "Ce que la carte affiche",
-    parts: {"history": "Derniers nettoyages (masqué par défaut)", "name": "Nom", "status": "État", "battery": "Batterie", "tanks": "Alertes des réservoirs de la station", "map": "Plan", "room_names": "Noms des pièces sur le plan", "restrictions": "Zones sans serpillière et murs virtuels", "dock": "Base sur le plan", "robot": "Robot sur le plan", "trace": "Trace du nettoyage", "buttons": "Boutons Nettoyer, Pause et Base", "zone": "Bouton Zone", "suction": "Aspiration", "water": "Eau", "station": "Boutons de la station", "footer": "Dernier nettoyage / progression"},
+    parts: {"history": "Derniers nettoyages (masqué par défaut)", "name": "Nom", "status": "État", "battery": "Batterie", "battery_percent": "Pourcentage de la batterie", "tanks": "Alertes des réservoirs de la station", "map": "Plan", "room_names": "Noms des pièces sur le plan", "restrictions": "Zones sans serpillière et murs virtuels", "dock": "Base sur le plan", "robot": "Robot sur le plan", "trace": "Trace du nettoyage", "buttons": "Boutons Nettoyer, Pause et Base", "zone": "Bouton Zone", "suction": "Aspiration", "water": "Eau", "station": "Boutons de la station", "footer": "Dernier nettoyage / progression"},
     rooms: 'Renommer les pièces sur cette carte seulement (facultatif)',
     rooms_help: 'À laisser vide en général : la carte affiche la pièce Home Assistant associée (paramètres de l’entité aspirateur → Nettoyer des pièces), sinon le nom donné par le robot. Ne saisir un nom ici que pour le remplacer sur cette carte.', waiting: 'En attente des pièces du robot…' },
   de: { title: "Titel", show: "Was die Karte zeigt",
-    parts: {"history": "Letzte Reinigungen (standardmäßig aus)", "name": "Name", "status": "Zustand", "battery": "Akku", "tanks": "Wassertank-Hinweise der Station", "map": "Karte", "room_names": "Raumnamen auf der Karte", "restrictions": "No-Mop-Zonen und virtuelle Wände", "dock": "Station auf der Karte", "robot": "Roboter auf der Karte", "trace": "Reinigungsspur", "buttons": "Tasten Reinigen, Pause und Station", "zone": "Taste Zone", "suction": "Saugkraft", "water": "Wasser", "station": "Tasten der Station", "footer": "Letzte Reinigung / Fortschritt"},
+    parts: {"history": "Letzte Reinigungen (standardmäßig aus)", "name": "Name", "status": "Zustand", "battery": "Akku", "battery_percent": "Akkustand in Prozent", "tanks": "Wassertank-Hinweise der Station", "map": "Karte", "room_names": "Raumnamen auf der Karte", "restrictions": "No-Mop-Zonen und virtuelle Wände", "dock": "Station auf der Karte", "robot": "Roboter auf der Karte", "trace": "Reinigungsspur", "buttons": "Tasten Reinigen, Pause und Station", "zone": "Taste Zone", "suction": "Saugkraft", "water": "Wasser", "station": "Tasten der Station", "footer": "Letzte Reinigung / Fortschritt"},
     rooms: 'Räume nur auf dieser Karte umbenennen (optional)',
     rooms_help: 'Normalerweise leer lassen: die Karte zeigt den zugeordneten Home-Assistant-Bereich (Einstellungen der Staubsauger-Entität → Räume reinigen), sonst den Namen vom Roboter. Nur ausfüllen, um ihn auf dieser Karte zu ersetzen.', waiting: 'Warte auf die Räume des Roboters…' },
   es: { title: "Título", show: "Lo que muestra la tarjeta",
-    parts: {"history": "Últimas limpiezas (oculto por defecto)", "name": "Nombre", "status": "Estado", "battery": "Batería", "tanks": "Avisos de los depósitos de la estación", "map": "Mapa", "room_names": "Nombres de las habitaciones en el mapa", "restrictions": "Zonas sin fregado y paredes virtuales", "dock": "Base en el mapa", "robot": "Robot en el mapa", "trace": "Rastro de la limpieza", "buttons": "Botones Limpiar, Pausa y Base", "zone": "Botón Zona", "suction": "Succión", "water": "Agua", "station": "Botones de la estación", "footer": "Última limpieza / progreso"},
+    parts: {"history": "Últimas limpiezas (oculto por defecto)", "name": "Nombre", "status": "Estado", "battery": "Batería", "battery_percent": "Porcentaje de la batería", "tanks": "Avisos de los depósitos de la estación", "map": "Mapa", "room_names": "Nombres de las habitaciones en el mapa", "restrictions": "Zonas sin fregado y paredes virtuales", "dock": "Base en el mapa", "robot": "Robot en el mapa", "trace": "Rastro de la limpieza", "buttons": "Botones Limpiar, Pausa y Base", "zone": "Botón Zona", "suction": "Succión", "water": "Agua", "station": "Botones de la estación", "footer": "Última limpieza / progreso"},
     rooms: 'Renombrar habitaciones solo en esta tarjeta (opcional)',
     rooms_help: 'Normalmente déjalo vacío: la tarjeta muestra el área de Home Assistant asociada (ajustes de la entidad aspiradora → Limpiar habitaciones), o si no el nombre del robot. Escribe un nombre solo para sustituirlo en esta tarjeta.', waiting: 'Esperando las habitaciones del robot…' },
   it: { title: "Titolo", show: "Cosa mostra la scheda",
-    parts: {"history": "Ultime pulizie (nascosto per impostazione predefinita)", "name": "Nome", "status": "Stato", "battery": "Batteria", "tanks": "Avvisi dei serbatoi della stazione", "map": "Mappa", "room_names": "Nomi delle stanze sulla mappa", "restrictions": "Zone senza lavaggio e muri virtuali", "dock": "Base sulla mappa", "robot": "Robot sulla mappa", "trace": "Traccia della pulizia", "buttons": "Pulsanti Pulisci, Pausa e Base", "zone": "Pulsante Zona", "suction": "Aspirazione", "water": "Acqua", "station": "Pulsanti della stazione", "footer": "Ultima pulizia / avanzamento"},
+    parts: {"history": "Ultime pulizie (nascosto per impostazione predefinita)", "name": "Nome", "status": "Stato", "battery": "Batteria", "battery_percent": "Percentuale della batteria", "tanks": "Avvisi dei serbatoi della stazione", "map": "Mappa", "room_names": "Nomi delle stanze sulla mappa", "restrictions": "Zone senza lavaggio e muri virtuali", "dock": "Base sulla mappa", "robot": "Robot sulla mappa", "trace": "Traccia della pulizia", "buttons": "Pulsanti Pulisci, Pausa e Base", "zone": "Pulsante Zona", "suction": "Aspirazione", "water": "Acqua", "station": "Pulsanti della stazione", "footer": "Ultima pulizia / avanzamento"},
     rooms: 'Rinomina le stanze solo su questa scheda (facoltativo)',
     rooms_help: 'Di solito lascia vuoto: la scheda mostra l’area di Home Assistant associata (impostazioni dell’entità aspirapolvere → Pulisci stanze), altrimenti il nome dato dal robot. Scrivi un nome solo per sostituirlo su questa scheda.', waiting: 'In attesa delle stanze del robot…' },
   nl: { title: "Titel", show: "Wat de kaart toont",
-    parts: {"history": "Recente schoonmaakbeurten (standaard uit)", "name": "Naam", "status": "Status", "battery": "Batterij", "tanks": "Meldingen watertanks van het station", "map": "Kaart", "room_names": "Kamernamen op de kaart", "restrictions": "Dweilvrije zones en virtuele muren", "dock": "Station op de kaart", "robot": "Robot op de kaart", "trace": "Schoonmaakspoor", "buttons": "Knoppen Schoonmaken, Pauze en Station", "zone": "Knop Zone", "suction": "Zuigkracht", "water": "Water", "station": "Knoppen van het station", "footer": "Laatste schoonmaakbeurt / voortgang"},
+    parts: {"history": "Recente schoonmaakbeurten (standaard uit)", "name": "Naam", "status": "Status", "battery": "Batterij", "battery_percent": "Batterijpercentage", "tanks": "Meldingen watertanks van het station", "map": "Kaart", "room_names": "Kamernamen op de kaart", "restrictions": "Dweilvrije zones en virtuele muren", "dock": "Station op de kaart", "robot": "Robot op de kaart", "trace": "Schoonmaakspoor", "buttons": "Knoppen Schoonmaken, Pauze en Station", "zone": "Knop Zone", "suction": "Zuigkracht", "water": "Water", "station": "Knoppen van het station", "footer": "Laatste schoonmaakbeurt / voortgang"},
     rooms: 'Kamers alleen op deze kaart hernoemen (optioneel)',
     rooms_help: 'Meestal leeg laten: de kaart toont het Home Assistant-gebied dat aan elke kamer gekoppeld is (instellingen van de stofzuigerentiteit → Kamers schoonmaken), of anders de naam van de robot. Vul hier alleen een naam in om die op deze kaart te vervangen.', waiting: 'Wachten op de kamers van de robot…' },
   pl: { title: "Tytuł", show: "Co pokazuje karta",
-    parts: {"history": "Ostatnie sprzątania (domyślnie ukryte)", "name": "Nazwa", "status": "Stan", "battery": "Bateria", "tanks": "Alerty zbiorników wody stacji", "map": "Mapa", "room_names": "Nazwy pomieszczeń na mapie", "restrictions": "Strefy bez mopowania i wirtualne ściany", "dock": "Stacja na mapie", "robot": "Robot na mapie", "trace": "Ślad sprzątania", "buttons": "Przyciski Sprzątaj, Pauza i Stacja", "zone": "Przycisk Strefa", "suction": "Ssanie", "water": "Woda", "station": "Przyciski stacji", "footer": "Ostatnie sprzątanie / postęp"},
+    parts: {"history": "Ostatnie sprzątania (domyślnie ukryte)", "name": "Nazwa", "status": "Stan", "battery": "Bateria", "battery_percent": "Procent baterii", "tanks": "Alerty zbiorników wody stacji", "map": "Mapa", "room_names": "Nazwy pomieszczeń na mapie", "restrictions": "Strefy bez mopowania i wirtualne ściany", "dock": "Stacja na mapie", "robot": "Robot na mapie", "trace": "Ślad sprzątania", "buttons": "Przyciski Sprzątaj, Pauza i Stacja", "zone": "Przycisk Strefa", "suction": "Ssanie", "water": "Woda", "station": "Przyciski stacji", "footer": "Ostatnie sprzątanie / postęp"},
     rooms: 'Zmień nazwy pomieszczeń tylko na tej karcie (opcjonalnie)',
     rooms_help: 'Zwykle zostaw puste: karta pokazuje obszar Home Assistant powiązany z każdym pomieszczeniem (ustawienia encji odkurzacza → Sprzątanie pomieszczeń), a w przeciwnym razie nazwę z robota. Wpisz nazwę tutaj tylko, aby ją zastąpić na tej karcie.', waiting: 'Oczekiwanie na pomieszczenia robota…' },
 };
