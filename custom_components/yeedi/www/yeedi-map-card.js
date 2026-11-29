@@ -389,15 +389,14 @@ class YeediMapCard extends HTMLElement {
       const charging = docked && pct < 100;
       // Colour: charging = blue, full/ok = green, getting low = orange, needs charging = red.
       const tone = charging ? 'charging' : pct >= 50 ? 'ok' : pct >= 20 ? 'low' : 'empty';
-      // A drawn battery: the fill is the level, the percentage sits inside it.
+      // A small drawn battery (the fill is the level), the percentage written next to it in plain text.
       const w = Math.round(36 * pct / 100);
-      const bolt = charging ? '<path class="bolt" d="M35.5 1.5 L31.5 9 H34.5 L33 14.5 L38 7 H35 Z"/>' : '';
-      bat = `<svg class="bat ${tone}" viewBox="0 0 44 16" width="44" height="16" aria-label="${pct} %">
+      const bolt = charging ? '<path class="bolt" d="M21.5 1.5 L17.5 9 H20.5 L19 14.5 L24 7 H21 Z"/>' : '';
+      bat = `<span class="batt"><svg class="bat ${tone}" viewBox="0 0 44 16" width="26" height="10" aria-hidden="true">
         <rect class="shell" x="0.5" y="0.5" width="39" height="15" rx="3"/>
         <rect class="tip" x="40.5" y="5" width="3" height="6" rx="1"/>
-        <rect class="fill" x="2" y="2" width="${w}" height="12" rx="2"/>
-        <text x="20" y="12">${pct}%</text>${bolt}
-      </svg>`;
+        <rect class="fill" x="2" y="2" width="${w}" height="12" rx="2"/>${bolt}
+      </svg><span class="pct">${pct} %</span></span>`;
     }
     // Water tanks of a mop-washing station: only shown when something has to be done.
     const tanks = [[r.cleanEmpty, 'mdi:water-off-outline', text.clean_empty], [r.dirtyFull, 'mdi:water-alert-outline', text.dirty_full]]
@@ -929,11 +928,11 @@ const STYLE = `
   .tanks { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 14px; padding: 0 16px 6px; font-size: 13px; }
   .tanks .tank { display: inline-flex; align-items: center; gap: 4px; color: var(--warning-color, #ffa600); }
   .tanks .tank ha-icon { --mdc-icon-size: 16px; }
-  .status .bat .shell { fill: none; stroke: var(--secondary-text-color); stroke-opacity: 0.6; }
+  .status .bat .shell { fill: none; stroke: var(--secondary-text-color); stroke-opacity: 0.7; stroke-width: 1.5; }
   .status .bat .tip { fill: var(--secondary-text-color); fill-opacity: 0.6; }
   .status .bat .fill { fill: var(--bat-color); opacity: 0.9; }
-  .status .bat text { font: 700 9.5px/1 var(--paper-font-body1_-_font-family, sans-serif); text-anchor: middle;
-    fill: var(--primary-text-color); paint-order: stroke; stroke: var(--ha-card-background, var(--card-background-color, #fff)); stroke-width: 1.6px; stroke-linejoin: round; }
+  .status .batt { display: inline-flex; align-items: center; gap: 4px; }
+  .status .pct { font-weight: 500; color: var(--primary-text-color); font-variant-numeric: tabular-nums; }
   .status .bat .bolt { fill: var(--primary-text-color); paint-order: stroke; stroke: var(--ha-card-background, var(--card-background-color, #fff)); stroke-width: 1.5px; stroke-linejoin: round; }
   .status .bat.ok { --bat-color: var(--success-color, #43a047); }
   .status .bat.charging { --bat-color: var(--primary-color); }
