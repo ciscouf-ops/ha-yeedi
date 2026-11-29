@@ -110,6 +110,12 @@
       "lifespan_side_brush": {
         "name": "Levensduur zijborstel"
       },
+      "lifespan_dust_bag": {
+        "name": "Levensduur stofzak"
+      },
+      "lifespan_round_mop": {
+        "name": "Levensduur moppad"
+      },
       "current_room": {
         "name": "Huidige kamer"
       },
@@ -225,6 +231,12 @@
       },
       "reset_lifespan_side_brush": {
         "name": "Levensduur zijborstel resetten"
+      },
+      "reset_lifespan_dust_bag": {
+        "name": "Levensduur stofzak resetten"
+      },
+      "reset_lifespan_round_mop": {
+        "name": "Levensduur moppad resetten"
       },
       "station_wash_mop": {
         "name": "Dweil wassen"

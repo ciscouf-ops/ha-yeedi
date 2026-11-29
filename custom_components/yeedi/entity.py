@@ -21,6 +21,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import Entity, EntityDescription
 
 from .const import DOMAIN, MANUFACTURER
+from .hardware import model_name
 
 
 class YeediEntity[CapabilityEntityT](Entity):
@@ -51,7 +52,10 @@ class YeediEntity[CapabilityEntityT](Entity):
             manufacturer=MANUFACTURER,
             serial_number=info.get("name"),
             model_id=info["class"],
-            model=info.get("deviceName") or f"yeedi {info['class']}",
+            # The cloud often names every robot just "yeedi": the model table is better.
+            model=model_name(info["class"])
+            or info.get("deviceName")
+            or f"yeedi {info['class']}",
             name=info.get("nick") or info.get("deviceName") or "yeedi",
         )
         if fw_version := self._device.fw_version:

@@ -110,6 +110,12 @@
       "lifespan_side_brush": {
         "name": "Żywotność szczotki bocznej"
       },
+      "lifespan_dust_bag": {
+        "name": "Żywotność worka na kurz"
+      },
+      "lifespan_round_mop": {
+        "name": "Żywotność nakładki mopa"
+      },
       "current_room": {
         "name": "Bieżące pomieszczenie"
       },
@@ -225,6 +231,12 @@
       },
       "reset_lifespan_side_brush": {
         "name": "Zresetuj żywotność szczotki bocznej"
+      },
+      "reset_lifespan_dust_bag": {
+        "name": "Zresetuj żywotność worka na kurz"
+      },
+      "reset_lifespan_round_mop": {
+        "name": "Zresetuj żywotność nakładki mopa"
       },
       "station_wash_mop": {
         "name": "Umyj mop"

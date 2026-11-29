@@ -110,6 +110,12 @@
       "lifespan_side_brush": {
         "name": "Side brush lifespan"
       },
+      "lifespan_dust_bag": {
+        "name": "Dust bag lifespan"
+      },
+      "lifespan_round_mop": {
+        "name": "Mop pad lifespan"
+      },
       "current_room": {
         "name": "Current room"
       },
@@ -225,6 +231,12 @@
       },
       "reset_lifespan_side_brush": {
         "name": "Reset side brush lifespan"
+      },
+      "reset_lifespan_dust_bag": {
+        "name": "Reset dust bag lifespan"
+      },
+      "reset_lifespan_round_mop": {
+        "name": "Reset mop pad lifespan"
       },
       "station_wash_mop": {
         "name": "Wash the mop"

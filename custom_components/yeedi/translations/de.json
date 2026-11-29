@@ -110,6 +110,12 @@
       "lifespan_side_brush": {
         "name": "Seitenbürste"
       },
+      "lifespan_dust_bag": {
+        "name": "Staubbeutel"
+      },
+      "lifespan_round_mop": {
+        "name": "Wischpad"
+      },
       "current_room": {
         "name": "Aktueller Raum"
       },
@@ -225,6 +231,12 @@
       },
       "reset_lifespan_side_brush": {
         "name": "Seitenbürste zurücksetzen"
+      },
+      "reset_lifespan_dust_bag": {
+        "name": "Staubbeutel zurücksetzen"
+      },
+      "reset_lifespan_round_mop": {
+        "name": "Wischpad zurücksetzen"
       },
       "station_wash_mop": {
         "name": "Wischmopp waschen"

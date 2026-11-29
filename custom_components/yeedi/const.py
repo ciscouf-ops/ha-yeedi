@@ -7,7 +7,14 @@ MANUFACTURER = "yeedi"
 
 CONF_ACCOUNT_CREDENTIALS = "account_credentials"
 
-SUPPORTED_LIFESPANS = (LifeSpan.BRUSH, LifeSpan.FILTER, LifeSpan.SIDE_BRUSH)
+# Only the components a robot reports get entities (``life_span.types`` of its sheet).
+SUPPORTED_LIFESPANS = (
+    LifeSpan.BRUSH,
+    LifeSpan.FILTER,
+    LifeSpan.SIDE_BRUSH,
+    LifeSpan.DUST_BAG,
+    LifeSpan.ROUND_MOP,
+)
 
 # Options
 CONF_STATION = "station"  # the robot has an auto-empty station (optional on some models)
