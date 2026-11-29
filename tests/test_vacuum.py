@@ -110,3 +110,35 @@ async def test_cleaning_plans_reach_the_map() -> None:
     vac._map_data.set_plan.assert_called_with([4, 0])
     await vac.async_start()
     vac._map_data.set_plan.assert_called_with(None)
+
+
+async def test_alert_while_docked_is_not_an_error() -> None:
+    """A robot charging on its dock reports an "alert" with no error code: still docked."""
+    from unittest.mock import AsyncMock
+
+    from deebot_client.events import ErrorEvent, StateEvent
+    from deebot_client.models import State
+    from homeassistant.components.vacuum import VacuumActivity
+
+    device, vac = _vacuum()
+    vac.async_get_last_state = AsyncMock(return_value=None)
+    vac._capability.map = None
+    await vac.async_added_to_hass()
+    state_event = vac._capability.state.event
+    error_event = vac._capability.error.event
+
+    async def emit(event_type, event) -> None:
+        for handler in list(device.events.handlers[event_type]):
+            await handler(event)
+
+    await emit(state_event, StateEvent(State.DOCKED))
+    await emit(state_event, StateEvent(State.ERROR))
+    assert vac.activity == VacuumActivity.DOCKED
+    # A real error (code != 0) on the dock still shows.
+    await emit(error_event, ErrorEvent(102, "HostHang"))
+    assert vac.activity == VacuumActivity.ERROR
+    # Off the dock, an error state shows as before.
+    await emit(state_event, StateEvent(State.CLEANING))
+    await emit(error_event, ErrorEvent(0, "NoError"))
+    await emit(state_event, StateEvent(State.ERROR))
+    assert vac.activity == VacuumActivity.ERROR

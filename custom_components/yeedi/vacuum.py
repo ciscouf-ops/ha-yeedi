@@ -149,13 +149,25 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
             self._suction.restore(last.attributes.get("fan_speed"))
 
         async def on_state(event: StateEvent) -> None:
-            self._attr_activity = _STATE_TO_ACTIVITY[event.state]
+            activity = _STATE_TO_ACTIVITY[event.state]
+            # A robot charging on its dock answers the clean info with an "alert" when
+            # its last cleaning ended on one (no error code): it is docked, not in error.
+            # A real error (code != 0) still shows, through on_error below.
+            if (
+                activity == VacuumActivity.ERROR
+                and self._error is None
+                and self._attr_activity == VacuumActivity.DOCKED
+            ):
+                return
+            self._attr_activity = activity
             self.async_write_ha_state()
 
         self._subscribe(self._capability.state.event, on_state)
 
         async def on_error(event: ErrorEvent) -> None:
             self._error = event.description if event.code else None
+            if event.code:
+                self._attr_activity = VacuumActivity.ERROR
             self.async_write_ha_state()
 
         self._subscribe(self._capability.error.event, on_error)
