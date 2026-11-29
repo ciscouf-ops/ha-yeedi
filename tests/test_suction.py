@@ -63,7 +63,9 @@ async def test_robot_change_clears_mop_only(monkeypatch) -> None:
     assert s.current == MOP_ONLY
 
     # Long after: a level changed in the yeedi app turns the motor back on.
-    monkeypatch.setattr(suction_module.time, "monotonic", lambda: 10_000.0)
+    # Relative to the real clock: a machine up for more than ~3 h has monotonic() > 10_000 (PR #6).
+    later = suction_module.time.monotonic() + 10_000.0
+    monkeypatch.setattr(suction_module.time, "monotonic", lambda: later)
     await device.events.emit(FanSpeedEvent(FanSpeedLevel.MAX_PLUS))  # same level: no change
     assert s.current == MOP_ONLY
     await device.events.emit(FanSpeedEvent(FanSpeedLevel.NORMAL))
