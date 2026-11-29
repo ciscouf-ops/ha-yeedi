@@ -92,6 +92,15 @@ function eq(a, b, what) { if (norm(a) !== norm(b)) throw new Error(`${what}: ${n
     await page.close();
   });
 
+  await test('M12 Pro+: slider, station row, no tank alert', async () => {
+    const { page, errors } = await open(browser, 'm12_pro_plus');
+    eq(errors, [], 'errors');
+    eq(await root(page, '.wrange'), 1, 'slider');
+    eq(await root(page, '.tanks > *'), 0, 'no tank alert');
+    eq(await root(page, '[data-station]'), 3, 'station buttons');
+    await page.close();
+  });
+
   await test('hybrid: no outlines, rooms as buttons', async () => {
     const { page } = await open(browser, 'hybrid');
     eq(await root(page, 'path.room'), 0, 'no room shapes');

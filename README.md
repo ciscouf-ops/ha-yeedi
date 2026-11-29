@@ -27,7 +27,7 @@ Control your **yeedi** robot vacuum from Home Assistant: start, rooms, zones, su
 | 2022 | yeedi mop station pro | `vthpeg`, `zwvyi2` | mop-washing station | declared, not tried yet |
 | Apr 2023 | yeedi Floor 3 Station / Floor 3+ | `t5e5o6`, `kd0una`, `t6kipw`, `u3bsxq`, `rwp09o` | mop-washing station | supported natively by deebot-client |
 | Aug 2023 | yeedi cube | `6r6dbt` | auto-empty station | declared, not tried yet |
-| Mar 2024 | yeedi M12 Pro+ | `6801mm` | omni station | ✅ tested by a user |
+| Mar 2024 | yeedi M12 Pro+ | `6801mm` | omni station | ✅ tested by a user (#6) |
 | Jun 2024 | yeedi C12 / C12 Plus / C12 Pro Plus | ? | charging dock / auto-empty station | experimental mode |
 | Sep 2024 | yeedi C12 Combo | ? | auto-empty station + stick vacuum | experimental mode |
 | Mar 2025 | yeedi S14 Plus | ? | omni station | experimental mode |
@@ -52,7 +52,7 @@ yeedi is an Ecovacs brand: the robots speak the same protocol as the Deebots, bu
 - Actions **`yeedi.clean_rooms`** (by room number *or name*) and **`yeedi.clean_zone`** (a rectangle in metres), plus `vacuum.send_command` with `spot_area` / `custom_area`
 - Sensors: battery, **problem** (what is wrong, in words: stuck, brush tangled, dustbin full, dock not found…, with the robot code as an attribute), error code, area and duration of the last cleaning, totals, consumables (main brush, filter, side brush, and dust bag and mop pad on the robots that report them)
 - **Last cleaning** sensor: when the last cleaning ended, with its duration, area, the rooms in the order they were cleaned and whether it finished on the dock; the last 10 cleanings are in its `history` attribute. Recorded by ha-yeedi from the moment you install this version.
-- Mop-washing stations (M16 Infinity): "Wash the mop" and "Dry the mop" buttons, and "Clean water tank empty" and "Dirty water tank full" problem sensors. The station measures no water level, it only reports these as errors.
+- Mop-washing stations (M16 Infinity, M12 Pro+): "Wash the mop" and "Dry the mop" buttons, and "Clean water tank empty" and "Dirty water tank full" problem sensors. The station measures no water level, it only reports these as errors.
 - During a cleaning: **current room**, **remaining time** and **estimated end** sensors, learned from the time the robot spent in each room on previous cleanings (the map card shows them under the controls, with a progress bar)
 - Selects: **suction power** (Standard / Max / Max+ / mop only), **water flow level**, **cleaning mode** (vacuum, mop, both, mop after vacuum; recent models), **active map** (robots that keep one map per floor)
 - Switches: **continuous cleaning**, **carpet boost**, **advanced mode**, and on the robots that have them **child lock**, **obstacle avoidance (TrueDetect)**, **voice assistant**, **edge cleaning**, **multiple maps**…; numbers: **volume**, and on recent models **passes per cleaning** and **mop wash interval**. Each robot only gets the settings its model declares. A do-not-disturb schedule is not available: deebot-client does not support it yet.
@@ -166,7 +166,7 @@ yeedi robots only send the outline of their rooms now and then, mostly while cle
 
 ## Known limitations
 
-- Only the yeedi vac max, the yeedi vac station, the yeedi M16 Infinity and the yeedi 2 hybrid have been tested. Other models may expose different settings or report their map differently.
+- Only the yeedi vac max, the yeedi vac station, the yeedi M16 Infinity, the yeedi M12 Pro+ and the yeedi 2 hybrid have been tested. Other models may expose different settings or report their map differently.
 - Room names are the generic ones reported by the robot (Living room, Bedroom…). Custom names from the yeedi app are not available through the cloud API.
 - No map image (walls and floor) as in the yeedi app: the card draws the outline of the rooms reported by the robot.
 - The remaining time is an estimate: it starts from the room areas (1.2 min/m²) and improves with each cleaning, as the integration learns how long each room takes. A zone cleaning has no estimate.

@@ -1,6 +1,7 @@
-// Four robots as the card sees them: the yeedi vac max (rooms, water levels), the vac
+// Five robots as the card sees them: the yeedi vac max (rooms, water levels), the vac
 // station (auto-empty, cleaning some rooms), the M16 Infinity (water flow number,
-// mop-washing station) and the yeedi 2 hybrid (no room outlines, rooms as buttons).
+// mop-washing station), the M12 Pro+ (same base, tanks fine, dust bag and mop pad
+// consumables) and the yeedi 2 hybrid (no room outlines, rooms as buttons).
 const sq = (x, y, w, h) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
 const ROOMS = [
   { id: 1, name: 'Living Room', outline: sq(0, 0, 5000, 4000) },
@@ -42,6 +43,19 @@ module.exports = {
       'button.robot_dry': { key: 'station_dry_mop', state: 'unknown' },
     }),
     data: map({ history: [{ end: Date.now() / 1000 - 3600, minutes: 42, area: 35.5, rooms: ['Kitchen'], result: 'finished' }] }),
+  },
+  m12_pro_plus: {
+    entities: base('docked', {
+      'number.robot_water': { key: 'water_amount', state: '20', attributes: { min: 0, max: 50, step: 1 } },
+      'binary_sensor.robot_clean': { key: 'clean_water_empty', state: 'off' },
+      'binary_sensor.robot_dirty': { key: 'dirty_water_full', state: 'off' },
+      'button.robot_empty': { key: 'station_empty_dustbin', state: 'unknown' },
+      'button.robot_wash': { key: 'station_wash_mop', state: 'unknown' },
+      'button.robot_dry': { key: 'station_dry_mop', state: 'unknown' },
+      'sensor.robot_dust_bag': { key: 'lifespan_dust_bag', state: '100', attributes: { unit_of_measurement: '%' } },
+      'sensor.robot_mop_pad': { key: 'lifespan_round_mop', state: '80', attributes: { unit_of_measurement: '%' } },
+    }),
+    data: map(),
   },
   hybrid: {
     entities: base('docked', {}),
