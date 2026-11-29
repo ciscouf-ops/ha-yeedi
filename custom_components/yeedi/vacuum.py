@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 import logging
+import time
 from typing import TYPE_CHECKING, Any
 
 from deebot_client.capabilities import Capabilities, DeviceType
@@ -134,6 +135,7 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
         self._rooms: RoomsEvent | None = None
         self._maps: dict[str, Map] = {}
         self._error: str | None = None
+        self._error_check: float | None = None
         if suction.supported:
             self._attr_supported_features |= VacuumEntityFeature.FAN_SPEED
             self._attr_fan_speed_list = suction.options
@@ -159,6 +161,16 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
                 and self._attr_activity == VacuumActivity.DOCKED
             ):
                 return
+            # At start-up the last state the robot sent comes back first: an "alert"
+            # with no error code says nothing about the dock, so ask the robot again
+            # (charge state first). Not more than once every 5 minutes.
+            if (
+                activity == VacuumActivity.ERROR
+                and self._error is None
+                and (self._error_check is None or time.monotonic() - self._error_check > 300)
+            ):
+                self._error_check = time.monotonic()
+                self._device.events.request_refresh(self._capability.state.event)
             self._attr_activity = activity
             self.async_write_ha_state()
 

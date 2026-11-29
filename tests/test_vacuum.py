@@ -131,9 +131,15 @@ async def test_alert_while_docked_is_not_an_error() -> None:
         for handler in list(device.events.handlers[event_type]):
             await handler(event)
 
+    # At start-up the robot's last state (an alert) comes first: the robot is asked again.
+    await emit(state_event, StateEvent(State.ERROR))
+    assert vac.activity == VacuumActivity.ERROR
+    assert device.events.refreshed == [state_event]
+    # Its answer: charging on the dock, then the same alert.
     await emit(state_event, StateEvent(State.DOCKED))
     await emit(state_event, StateEvent(State.ERROR))
     assert vac.activity == VacuumActivity.DOCKED
+    assert device.events.refreshed == [state_event]  # asked once only
     # A real error (code != 0) on the dock still shows.
     await emit(error_event, ErrorEvent(102, "HostHang"))
     assert vac.activity == VacuumActivity.ERROR
