@@ -30,7 +30,7 @@
 - **The water flow of the M16 Infinity is a slider** from 0 to 50, at the robot's own step (1). The value follows the finger and is sent when you let go. It was missing.
 
 ### Fixes
-- **A docked robot no longer shows as in error** after a cleaning that ended on an alert with no error code: the robot keeps reporting the alert while it charges, and Home Assistant showed "Error" (and "stuck" on dashboards) although it was on its dock. After a restart, the robot is asked again where it is. A real error, with a code, still shows.
+- **A docked robot no longer shows as in error** after a cleaning that ended on an alert with no error code: the robot keeps reporting the alert while it charges, and Home Assistant showed "Error" although it was on its dock. After a restart, the robot is asked again where it is. A real error, with a code, still shows.
 
 ### Other
 - **Dutch and Polish**: the integration and the map card are now also in Dutch and Polish.
