@@ -34,6 +34,8 @@ class YeediSuction:
         self._robot_level: str | None = None
         self._restored = False
         self._last_set = 0.0
+        # The robot refused setMopMute: no "mop only" level (vac 2 pro, issue #9).
+        self._mop_only_refused = False
         self._listeners: list[Callable[[], None]] = []
         self._unsubscribe: Callable[[], None] | None = None
 
@@ -56,7 +58,7 @@ class YeediSuction:
     def _has_mop_only(self) -> bool:
         from .hardware import NO_MOP_ONLY  # noqa: PLC0415
 
-        return self._device.device_info.get("class") not in NO_MOP_ONLY
+        return not self._mop_only_refused and self._device.device_info.get("class") not in NO_MOP_ONLY
 
     @property
     def current(self) -> str | None:
@@ -111,11 +113,17 @@ class YeediSuction:
         self._notify()
 
     async def _set_mop_only(self, enable: bool) -> None:
-        await self._device.execute_command(
+        response = await self._device.execute_command(
             self._device.capabilities.custom.set(
                 "setMopMute", {"enable": 1 if enable else 0}
             )
         )
+        if isinstance(response, dict) and response.get("ret") == "fail":
+            # A robot without this setting (the yeedi vac 2 pro answers errno 500):
+            # stop offering "mop only" and stop sending it with every suction change.
+            self._mop_only_refused = True
+            self.mop_only = False
+            return
         self.mop_only = enable
 
     def add_listener(self, listener: Callable[[], None]) -> Callable[[], None]:

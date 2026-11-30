@@ -7,9 +7,9 @@
 
 ### Robots
 - **yeedi vac 2 pro** (`aaxesz`): map and room outlines checked by a user (#8).
-- **yeedi vac 2 pro: cleaning sent with `clean_V2` first** (`clean` if the robot does not know it). It answered "ok" to `clean`, for a full and a room cleaning, and stayed on its dock (#9).
-- **yeedi vac 2 pro: no "mop only" suction level.** The robot refuses `setMopMute` (errno 500), which was also sent each time the suction changed (#9).
-- **Fewer warnings in the log**: the empty `getMapInfo_V2` answer (no map id yet) and the `getMapTrace` answer with `info` / `infoSize` of the vac 2 pro are accepted instead of being reported as errors (#9).
+- **yeedi vac 2 pro, vac 2 and cube: cleaning sent with `clean_V2` first** (`clean` if the robot does not know it). The vac 2 and the cube, released with or after the vac 2 pro, get the same order. It answered "ok" to `clean`, for a full and a room cleaning, and stayed on its dock (#9).
+- **No "mop only" suction level on robots that refuse it.** The vac 2 pro refuses `setMopMute` (errno 500), which was also sent each time the suction changed (#9). Any robot that refuses it now loses the level instead of failing at each change.
+- **Fewer warnings in the log**: the empty `getMapInfo_V2` answer (no map id yet) and the `getMapTrace` answer with `info` / `infoSize` of the vac 2 pro are accepted, on every model, instead of being reported as errors (#9).
 
 ## 0.2.14
 

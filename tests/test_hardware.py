@@ -60,6 +60,9 @@ def test_vac_2_pro_cleans_with_clean_v2_first() -> None:
     vac2 = dc_hardware._DEVICES["aaxesz"].capabilities.clean.action  # noqa: SLF001
     assert vac2.command(CleanAction.START).NAME == "clean_V2"
     assert vac2.area(CleanMode.SPOT_AREA, [8], 1).NAME == "clean_V2"
+    for class_ in ("9t30w8", "6r6dbt"):  # vac 2 and cube: same order
+        action = dc_hardware._DEVICES[class_].capabilities.clean.action  # noqa: SLF001
+        assert action.command(CleanAction.START).NAME == "clean_V2"
     # The vac max keeps clean first.
     vac_max = dc_hardware._DEVICES["04z443"].capabilities.clean.action  # noqa: SLF001
     assert vac_max.command(CleanAction.START).NAME == "clean"

@@ -91,3 +91,22 @@ async def test_vac_2_pro_has_no_mop_only() -> None:
     assert s.options == ["normal", "max", "max_plus"]
     await s.async_set("max")
     assert device.commands == [("fan", "max")]
+
+
+async def test_mop_only_dropped_when_the_robot_refuses_it() -> None:
+    """A robot that answers setMopMute with a failure loses the "mop only" level."""
+    device = _device()
+
+    async def execute(command):
+        device.commands.append(command)
+        return {"ret": "fail", "errno": 500} if command[0] == "custom" else {"ret": "ok"}
+
+    device.execute_command = execute
+    s = YeediSuction(device)
+    assert MOP_ONLY in s.options
+    await s.async_set(MOP_ONLY)
+    assert s.current != MOP_ONLY
+    assert MOP_ONLY not in s.options
+    device.commands.clear()
+    await s.async_set("max")
+    assert device.commands == [("fan", "max")]

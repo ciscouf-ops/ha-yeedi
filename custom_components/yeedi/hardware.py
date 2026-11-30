@@ -55,7 +55,6 @@ from deebot_client.commands.json.life_span import GetLifeSpan, ResetLifeSpan
 from deebot_client.commands.json.map import (
     GetMajorMap,
     GetMapSet,
-    GetMapTrace,
     GetMinorMap,
     SetMajorMap,
 )
@@ -219,7 +218,7 @@ def yeedi_950_capabilities(
                 rooms=CapabilityEvent(RoomsEvent, [GetMapInfoV2()]),
                 set=CapabilityExecute(GetMapSet),
                 trace=CapabilityEvent(
-                    MapTraceEvent, [GetMapTraceOrInfo() if clean_v2_first else GetMapTrace()]
+                    MapTraceEvent, [GetMapTraceOrInfo()]
                 ),
             ),
             network=CapabilityEvent(NetworkInfoEvent, [GetNetInfo()]),
@@ -280,8 +279,10 @@ def yeedi_950_capabilities(
 _EMPTY_WITH_ACT = {"mnx7f4"}
 # Robots that answer "ok" to ``clean`` but do not move: cleaning goes with ``clean_V2``
 # first. The yeedi vac 2 pro (firmware 1.7.8, issue #9) answered code 0 to ``clean``
-# for a full and a room cleaning and stayed on its dock.
-_CLEAN_V2_FIRST = {"aaxesz"}
+# for a full and a room cleaning and stayed on its dock. The models released with it or
+# after it on the same protocol get the same order (vac 2, sold with the vac 2 pro, and
+# the cube): if one of them does not know clean_V2, ``clean`` is sent instead.
+_CLEAN_V2_FIRST = {"aaxesz", "9t30w8", "6r6dbt"}
 # Robots without the yeedi "mop only" setting (setMopMute answered errno 500 on the
 # vac 2 pro, issue #9): the suction has no "mop only" level there.
 NO_MOP_ONLY = {"aaxesz"}
