@@ -108,3 +108,12 @@ def test_map_info_v2_without_data_is_accepted() -> None:
     result = GetMapInfoV2._handle_body(bus, {"code": 0, "msg": "ok"})  # noqa: SLF001
     assert result.state == HandlingState.SUCCESS
     bus.notify.assert_not_called()
+
+
+def test_cut_outline_replaced_by_the_complete_walls() -> None:
+    """Section "2" cut short by the robot (#5): the complete section "1" is used."""
+    dense = [f"{x},0" for x in range(0, 1001, 50)] + [f"1000,{y}" for y in range(50, 601, 50)]
+    walls = ["0,0,1", "1000,0,1", "1000,600,1", "0,600,1", "0,50,1"]
+    info = _info([["1", "3;" + ";".join(walls)], ["2", "3;" + ";".join(dense)]])
+    _state, events = _handle({"mid": "m1", "using": 1, "info": info})
+    assert events == [MapSubsetEvent(3, MapSetType.ROOMS, "0,0;1000,0;1000,600;0,600;0,50")]

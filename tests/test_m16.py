@@ -84,15 +84,15 @@ def test_unknown_model_gets_the_experimental_sheet() -> None:
     from deebot_client.commands import StationAction
 
     from custom_components.yeedi.commands import (
-        CleanAreaV2OrCleanArea,
         CleanV2OrClean,
+        SpotAreaOrFreeCleanV2,
         StationActionOrEmptyDustbin,
     )
     from custom_components.yeedi.hardware import experimental_device_info
 
     caps = experimental_device_info().capabilities
     assert caps.clean.action.command is CleanV2OrClean
-    assert caps.clean.action.area is CleanAreaV2OrCleanArea
+    assert caps.clean.action.area is SpotAreaOrFreeCleanV2
     empty = caps.station.action.execute(StationAction.EMPTY_DUSTBIN)
     assert isinstance(empty, StationActionOrEmptyDustbin)
     # Washing the mop has no other way: no fallback.

@@ -16,7 +16,7 @@ from deebot_client.models import Room, State
 from deebot_client.rs.map import PositionType
 import pytest
 
-from custom_components.yeedi.map_data import YeediMapData, _parse_outline
+from custom_components.yeedi.map_data import YeediMapData, _close_outline, _parse_outline
 
 SQUARE = "0,0;1000,0;1000,1000;0,1000"
 
@@ -256,3 +256,40 @@ async def test_outlines_from_the_ecovacs_map_info(hass, device) -> None:
     await device.events.emit(MapInfoEvent(map_id="m1", info="not base64"))  # ignored
     data.stop()
 
+
+
+def _dense(corners: list[tuple[int, int]]) -> list[list[float]]:
+    """An outline as yeedi robots send it: one point every 5 cm along the walls."""
+    points: list[list[float]] = []
+    for (x1, y1), (x2, y2) in zip(corners, corners[1:], strict=False):
+        steps = max(abs(x2 - x1), abs(y2 - y1)) // 50
+        for i in range(steps):
+            points.append([float(x1 + (x2 - x1) * i // steps), float(y1 + (y2 - y1) * i // steps)])
+    return points
+
+
+def test_cut_outline_closed_with_a_right_angle() -> None:
+    """A large room cut short by the robot (#5): a corner, not a diagonal."""
+    cut = _dense([(0, 0), (1000, 0), (1000, 600), (450, 600)])
+    closed = _close_outline(cut)
+    assert closed == [*cut, [0.0, 600.0]]
+    assert _close_outline(closed) == closed
+    # Complete outlines, and outlines given by their corners, are left alone.
+    whole = _dense([(0, 0), (1000, 0), (1000, 600), (0, 600), (0, 0)])
+    assert _close_outline(whole) == whole
+    corners = _parse_outline("0,0;1000,0;1000,600;300,600;300,900")
+    assert _close_outline(corners) == corners
+
+
+def test_cut_outline_left_alone_when_no_corner_fits() -> None:
+    """When both corners would cross the room's own walls, nothing is made up."""
+    # The lounge of issue #5, cut about halfway round.
+    cut = _dense(
+        [
+            (-1100, 4900), (800, 4900), (800, 4950), (2000, 4950), (2000, 5150),
+            (2400, 5150), (2400, 6150), (2050, 6150), (2050, 7050), (3300, 7050),
+            (3300, 6750), (4300, 6750), (4300, 6350), (3300, 6350), (3300, 5950),
+        ]
+    )
+    assert cut[-1] == [3300.0, 6000.0]
+    assert _close_outline(cut) == cut

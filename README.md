@@ -16,7 +16,7 @@ Control your **yeedi** robot vacuum from Home Assistant: start, rooms, zones, su
 | Released | Model | Class | Dock | Status |
 |---|---|---|---|---|
 | 2020 | yeedi K650 | ? | charging dock | not supported yet (old XML protocol) |
-| 2020 | yeedi 2 hybrid | `p5nx9u` | charging dock | ✅ tested by a user (#5), room outlines drawn wrong on the map card (being looked at) |
+| 2020 | yeedi 2 hybrid | `p5nx9u` | charging dock | ✅ tested by a user (#5), large rooms may miss a corner on the map card (fix being tested) |
 | 2021 | yeedi vac | ? | charging dock | not supported yet (old XML protocol) |
 | May 2021 | yeedi vac hybrid | `h041es` | auto-empty station | declared, not tried yet |
 | Jun 2021 | yeedi vac max | `04z443` | auto-empty station | ✅ tested |

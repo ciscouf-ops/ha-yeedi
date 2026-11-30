@@ -4,11 +4,13 @@
 
 ### Map card
 - **Before the first cleaning, the card says the map comes with it**: the robot only sends the room outlines while it cleans, so a new install showed an empty map with no explanation (#8).
+- **Large rooms no longer lose a corner.** Yeedi robots send one point every 5 cm along the walls and cut each room at about 2048 characters, so a room more than about 10 m around stopped halfway and was closed with a diagonal across it (#5). The complete copy of the outline the robot also sends is used when there is one; otherwise the room is closed with a right angle, when that crosses none of its walls. A room cut too short to guess stays as it is.
 
 ### Robots
 - **yeedi vac 2 pro** (`aaxesz`): map and room outlines checked by a user (#8).
 - **yeedi vac 2 pro, vac 2 and cube: cleaning sent with `clean_V2` first** (`clean` if the robot does not know it). The vac 2 and the cube, released with or after the vac 2 pro, get the same order. It answered "ok" to `clean`, for a full and a room cleaning, and stayed on its dock (#9).
 - **Room cleaning on the vac 2 pro, vac 2 and cube sent as `freeClean`**: one `1,<room>` pair per room, joined with `;`, as the yeedi app sends them. With `clean_V2` and `spotArea`, the vac 2 pro cleaned the whole house (#9).
+- **M12 Pro+, M16 Infinity and experimental mode: rooms sent as `freeClean` when the robot refuses `spotArea`.** `spotArea` stays first, so nothing changes where it works. Some recent robots refuse it ("unknown type", seen on an Ecovacs DEEBOT X12S) and only take the rooms as `freeClean`; that refusal used to fall back to the older `clean`, which can clean the whole house.
 - **No "mop only" suction level on robots that refuse it.** The vac 2 pro refuses `setMopMute` (errno 500), which was also sent each time the suction changed (#9). Any robot that refuses it now loses the level instead of failing at each change.
 - **Fewer warnings in the log**: the empty `getMapInfo_V2` answer (no map id yet) and the `getMapTrace` answer with `info` / `infoSize` of the vac 2 pro are accepted, on every model, instead of being reported as errors (#9).
 

@@ -101,13 +101,54 @@ def _room_outlines(info: str) -> dict[int, str]:
         if section
     }
     outlines: dict[int, str] = {}
+    complete: set[int] = set()
     for name in ("2", "1"):
         for item in sections.get(name, ()):
             room_id, _, points = str(item).partition(";")
             xy = [",".join(p.split(",")[:2]) for p in points.split(";") if p.count(",")]
-            if xy and room_id.isdigit():
-                outlines.setdefault(int(room_id), ";".join(xy))
+            if not xy or not room_id.isdigit() or int(room_id) in complete:
+                continue
+            closed = _outline_is_closed(xy)
+            if closed or int(room_id) not in outlines:
+                outlines[int(room_id)] = ";".join(xy)
+            if closed:
+                complete.add(int(room_id))
+            else:
+                _LOGGER.debug(
+                    "Room %s: outline of section %s cut short (%s points, %s characters)",
+                    room_id, name, len(xy), len(points),
+                )
     return outlines
+
+
+def _outline_is_closed(xy: list[str]) -> bool:
+    """Does an outline given as ``["x,y", ...]`` come back to its first point?"""
+    try:
+        points = [[float(v) for v in p.split(",")[:2]] for p in xy]
+    except ValueError:
+        return True  # not ours to judge
+    return not _cut_short(points)
+
+
+def _cut_short(points: list[list[float]]) -> bool:
+    """Was this outline cut before coming back to its first point?
+
+    Yeedi robots send one point every 5 cm along the walls, and cut the text of a room
+    at about 2048 characters (issue #5): a room more than about 10 m around stops
+    halfway, far from its first point. Outlines given by their corners only (other
+    models) have long walls between points and are never taken as cut.
+    """
+    if len(points) < 3:
+        return False
+    longest = max(
+        max(abs(a[0] - b[0]), abs(a[1] - b[1]))
+        for a, b in zip(points, points[1:], strict=False)
+    )
+    (x1, y1), (x2, y2) = points[0], points[-1]
+    return max(abs(x1 - x2), abs(y1 - y2)) > max(_OUTLINE_GAP_MM, 3 * longest)
+
+
+_OUTLINE_GAP_MM = 150  # a dense outline ends within a few points of its start
 
 
 class OnYeediMapInfoV2(OnMapInfoV2):
@@ -166,12 +207,17 @@ class UseMap(ExecuteCommand):
 _NOT_SUPPORTED = 20003
 
 
-def _not_supported(response: dict[str, Any]) -> bool:
+_UNKNOWN_TYPE = 20011  # a clean_V2 content type the robot does not know
+
+
+def _not_supported(
+    response: dict[str, Any], codes: tuple[int, ...] = (_NOT_SUPPORTED,)
+) -> bool:
     if response.get("ret") != "ok":
         return False
     resp = response.get("resp", response)
     body = resp.get("body") if isinstance(resp, dict) else None
-    return isinstance(body, dict) and body.get("code") == _NOT_SUPPORTED
+    return isinstance(body, dict) and body.get("code") in codes
 
 
 class _WithFallback:
@@ -179,13 +225,14 @@ class _WithFallback:
     support the command."""
 
     NAME: str
+    _FALLBACK_CODES: tuple[int, ...] = (_NOT_SUPPORTED,)
 
     def _fallback(self) -> Command | None:
         raise NotImplementedError
 
     @classmethod
     def _handle_body(cls, event_bus: EventBus, body: dict[str, Any]) -> HandlingResult:
-        if body.get("code") == _NOT_SUPPORTED:
+        if body.get("code") in cls._FALLBACK_CODES:
             _LOGGER.debug('"%s" not supported by the robot, using the fallback', cls.NAME)
             return HandlingResult(HandlingState.FAILED)
         return super()._handle_body(event_bus, body)  # type: ignore[misc]
@@ -196,7 +243,7 @@ class _WithFallback:
         result = super()._handle_response(event_bus, response)  # type: ignore[misc]
         if (
             result.state == HandlingState.FAILED
-            and _not_supported(response)
+            and _not_supported(response, self._FALLBACK_CODES)
             and (fallback := self._fallback()) is not None
         ):
             # SUCCESS so that deebot-client runs the requested command.
@@ -284,6 +331,24 @@ class RoomsFreeCleanV2OrCleanArea(CleanAreaV2OrCleanArea):
             content["value"] = ";".join(f"1,{room}" for room in rooms)
         return args
 
+
+class SpotAreaOrFreeCleanV2(CleanAreaV2OrCleanArea):
+    """Room cleaning as ``clean_V2`` ``spotArea``, then ``freeClean``, then ``clean``.
+
+    For the robots built on recent Ecovacs (M12 Pro+, M16 Infinity, unknown models).
+    ``spotArea`` is what deebot-client sends and stays first, so nothing changes where
+    it works. Some recent robots refuse it (``20011 unknown type`` on a DEEBOT X12S,
+    DeebotUniverse/client.py#1965) and only take the rooms as ``freeClean``: that
+    refusal now leads to ``freeClean`` instead of the older ``clean``.
+    """
+
+    _FALLBACK_CODES = (_NOT_SUPPORTED, _UNKNOWN_TYPE)
+
+    def _fallback(self) -> Command:
+        mode = self._area_args[0]
+        if getattr(mode, "value", mode) == "spotArea":
+            return RoomsFreeCleanV2OrCleanArea(*self._area_args)
+        return super()._fallback()
 
 
 class GetLifeSpanOrEach(GetLifeSpan):

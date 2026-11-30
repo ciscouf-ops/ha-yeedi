@@ -40,7 +40,7 @@ from deebot_client.models import State
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.storage import Store
 
-from .commands import _room_outlines
+from .commands import _cut_short, _room_outlines
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -68,6 +68,72 @@ def _parse_outline(coordinates: str | None) -> list[list[float]]:
     if not coordinates:
         return []
     return [[float(x), float(y)] for x, y in _NUMBER_PAIR.findall(coordinates)]
+
+
+def _room_outline(coordinates: str | None) -> list[list[float]]:
+    return _close_outline(_parse_outline(coordinates))
+
+
+def _close_outline(points: list[list[float]]) -> list[list[float]]:
+    """Close an outline the robot cut short with a right angle, not a diagonal.
+
+    Yeedi robots cut the outline of a large room (see ``commands._outline_is_closed``),
+    and the map then joins its last point to its first one straight across the room.
+    Rooms are drawn with right angles, so one corner is added instead: the one that
+    turns square from the last wall, or else the other one, as long as the new walls
+    cross none of the room's. When neither fits, the outline is left as it is.
+    """
+    if len(points) < 4:
+        return points
+    (fx, fy), (lx, ly) = points[0], points[-1]
+    if not _cut_short(points) or fx == lx or fy == ly:
+        return points
+    px, _py = points[-2]
+    corners = [[fx, ly], [lx, fy]]
+    if px != lx:  # the last wall is horizontal: go on vertically first
+        corners.reverse()
+    edges = list(zip(points[1:-2], points[2:-1], strict=True))
+    for corner in corners:
+        if _backtracks(points[-1], corner, points[-2]) or _backtracks(
+            points[0], corner, points[1]
+        ):
+            continue
+        new = ((points[-1], corner), (corner, points[0]))
+        if not any(_segments_meet(a, b, c, d) for a, b in new for c, d in edges):
+            return [*points, corner]
+    return points
+
+
+def _backtracks(start: list[float], to: list[float], neighbour: list[float]) -> bool:
+    """Would going from ``start`` to ``to`` run back over the wall to ``neighbour``?"""
+    ax, ay = to[0] - start[0], to[1] - start[1]
+    bx, by = neighbour[0] - start[0], neighbour[1] - start[1]
+    return ax * by == ay * bx and ax * bx + ay * by > 0
+
+
+def _segments_meet(
+    a: list[float], b: list[float], c: list[float], d: list[float]
+) -> bool:
+    """Do segments ab and cd touch or cross (overlapping included)?"""
+
+    def side(p: list[float], q: list[float], r: list[float]) -> float:
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+
+    def within(p: list[float], q: list[float], r: list[float]) -> bool:
+        return min(p[0], q[0]) <= r[0] <= max(p[0], q[0]) and min(
+            p[1], q[1]
+        ) <= r[1] <= max(p[1], q[1])
+
+    d1, d2 = side(c, d, a), side(c, d, b)
+    d3, d4 = side(a, b, c), side(a, b, d)
+    if ((d1 > 0) != (d2 > 0)) and d1 and d2 and ((d3 > 0) != (d4 > 0)) and d3 and d4:
+        return True
+    return (
+        (d1 == 0 and within(c, d, a))
+        or (d2 == 0 and within(c, d, b))
+        or (d3 == 0 and within(a, b, c))
+        or (d4 == 0 and within(a, b, d))
+    )
 
 
 def _point_in_polygon(x: float, y: float, polygon: list[list[float]]) -> bool:
@@ -181,7 +247,7 @@ class YeediMapData:
                 self._rooms[room_id] = {
                     "id": room_id,
                     "name": room.get("name", ""),
-                    "outline": room.get("outline") or [],
+                    "outline": _close_outline(room.get("outline") or []),
                 }
             for key, value in (saved.get("durations") or {}).items():
                 try:
@@ -244,7 +310,7 @@ class YeediMapData:
             seen.add(room.id)
             entry = self._rooms.setdefault(room.id, {"id": room.id, "outline": []})
             entry["name"] = room.name
-            if outline := _parse_outline(getattr(room, "coordinates", "")):
+            if outline := _room_outline(getattr(room, "coordinates", "")):
                 if outline != entry["outline"]:
                     entry["outline"] = outline
                     self._schedule_save()
@@ -284,7 +350,7 @@ class YeediMapData:
         entry = self._rooms.setdefault(event.id, {"id": event.id, "outline": []})
         if event.name:
             entry.setdefault("name", event.name)
-        if outline := _parse_outline(event.coordinates):
+        if outline := _room_outline(event.coordinates):
             if outline != entry["outline"]:
                 entry["outline"] = outline
                 self._schedule_save()

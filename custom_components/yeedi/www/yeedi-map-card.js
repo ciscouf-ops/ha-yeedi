@@ -16,7 +16,7 @@
  * "Clean". The data comes live from the integration (WebSocket "yeedi/map/subscribe").
  */
 
-const CARD_VERSION = '0.2.15b2';
+const CARD_VERSION = '0.2.15b3';
 
 const TEXT = {
   en: {

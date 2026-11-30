@@ -105,7 +105,7 @@ from deebot_client.events.auto_empty import AutoEmptyEvent
 from deebot_client.events.network import NetworkInfoEvent
 from deebot_client.models import StaticDeviceInfo
 
-from deebot_client.commands.json.clean import CleanAreaV2, CleanV2
+from deebot_client.commands.json.clean import CleanV2
 from deebot_client.hardware import cgkjbx as _deebot_t90_pro_omni
 from deebot_client.models import StaticDeviceInfo
 
@@ -113,12 +113,12 @@ from .commands import (
     CleanAreaOrCleanAreaV2,
     CleanOrCleanV2,
     CleanV2OrClean,
-    CleanAreaV2OrCleanArea,
     EmptyDustbin,
     GetLifeSpanOrEach,
     GetMapInfoV2,
     GetMapTraceOrInfo,
     RoomsFreeCleanV2OrCleanArea,
+    SpotAreaOrFreeCleanV2,
     OnYeediMapInfoV2,
     StationActionOrEmptyDustbin,
 )
@@ -328,7 +328,7 @@ def _on_t90_omni(
 
 
 def _m16_infinity() -> StaticDeviceInfo:
-    return _on_t90_omni(CapabilityCleanAction(command=CleanV2, area=CleanAreaV2))
+    return _on_t90_omni(CapabilityCleanAction(command=CleanV2, area=SpotAreaOrFreeCleanV2))
 
 
 # Components the yeedi M12 Pro+ (class 6801mm, firmware 1.70.0) answers to
@@ -356,7 +356,7 @@ def _m12_pro_plus() -> StaticDeviceInfo:
     fallback since starting a cleaning was not tried.
     """
     return _on_t90_omni(
-        CapabilityCleanAction(command=CleanV2OrClean, area=CleanAreaV2OrCleanArea),
+        CapabilityCleanAction(command=CleanV2OrClean, area=SpotAreaOrFreeCleanV2),
         life_spans=_M12_PRO_PLUS_LIFE_SPANS,
     )
 
@@ -370,7 +370,7 @@ def experimental_device_info() -> StaticDeviceInfo:
     ``setAutoEmpty act:start``): what the robot does not support stays unavailable.
     """
     return _on_t90_omni(
-        CapabilityCleanAction(command=CleanV2OrClean, area=CleanAreaV2OrCleanArea)
+        CapabilityCleanAction(command=CleanV2OrClean, area=SpotAreaOrFreeCleanV2)
     )
 
 
