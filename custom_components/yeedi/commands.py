@@ -25,7 +25,7 @@ from deebot_client.commands.json.common import (
     JsonCommandWithMessageHandling,
 )
 from deebot_client.commands.json.life_span import GetLifeSpan
-from deebot_client.commands.json.map import GetMapSet
+from deebot_client.commands.json.map import GetMapSet, GetMapTrace
 from deebot_client.events import LifeSpan, MapSetType
 from deebot_client.events.map import CachedMapInfoEvent, Map, MapSubsetEvent
 from deebot_client.message import HandlingResult, HandlingState, MessageBodyDataDict
@@ -49,6 +49,14 @@ class GetMapInfoV2(JsonCommandWithMessageHandling, MessageBodyDataDict):
 
     def __init__(self) -> None:
         super().__init__({"type": "0"})
+
+    @classmethod
+    def _handle_body(cls, event_bus: EventBus, body: dict[str, Any]) -> HandlingResult:
+        # The yeedi vac 2 pro (issue #9) answers {"code": 0, "msg": "ok"} with no data:
+        # no map id this time, which deebot-client logged as a bug.
+        if "data" not in body and body.get("code") == 0:
+            return HandlingResult.success()
+        return super()._handle_body(event_bus, body)
 
     @classmethod
     def _handle_body_data_dict(
@@ -298,3 +306,21 @@ class GetLifeSpanOrEach(GetLifeSpan):
             code,
         )
         return HandlingResult(HandlingState.FAILED)
+
+
+class GetMapTraceOrInfo(GetMapTrace):
+    """``getMapTrace`` that accepts the other answer of some yeedi robots.
+
+    The yeedi vac 2 pro (issue #9) answers with ``info`` / ``infoSize`` instead of
+    ``totalCount`` / ``traceValue``, which deebot-client cannot read (a warning on every
+    map refresh). ha-yeedi draws the trace from the robot positions, not from this
+    answer, so it is accepted and left aside.
+    """
+
+    @classmethod
+    def _handle_body_data_dict(
+        cls, event_bus: EventBus, data: dict[str, Any]
+    ) -> HandlingResult:
+        if "totalCount" not in data and "infoSize" in data:
+            return HandlingResult.success()
+        return super()._handle_body_data_dict(event_bus, data)

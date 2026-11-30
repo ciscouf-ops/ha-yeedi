@@ -81,3 +81,13 @@ def test_restore_once() -> None:
     s2 = YeediSuction(_device())
     s2.restore(MOP_ONLY)
     assert s2.current == MOP_ONLY
+
+
+async def test_vac_2_pro_has_no_mop_only() -> None:
+    """Issue #9: the vac 2 pro answers errno 500 to setMopMute."""
+    device = _device()
+    device.device_info = {"class": "aaxesz"}
+    s = YeediSuction(device)
+    assert s.options == ["normal", "max", "max_plus"]
+    await s.async_set("max")
+    assert device.commands == [("fan", "max")]

@@ -48,9 +48,15 @@ class YeediSuction:
         if self._capability is None:
             return []
         levels = [_name_key(t) for t in self._capability.types]
-        if self._device.capabilities.water is not None:
+        if self._device.capabilities.water is not None and self._has_mop_only:
             levels.insert(0, MOP_ONLY)
         return levels
+
+    @property
+    def _has_mop_only(self) -> bool:
+        from .hardware import NO_MOP_ONLY  # noqa: PLC0415
+
+        return self._device.device_info.get("class") not in NO_MOP_ONLY
 
     @property
     def current(self) -> str | None:

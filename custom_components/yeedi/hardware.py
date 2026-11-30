@@ -118,6 +118,7 @@ from .commands import (
     EmptyDustbin,
     GetLifeSpanOrEach,
     GetMapInfoV2,
+    GetMapTraceOrInfo,
     OnYeediMapInfoV2,
     StationActionOrEmptyDustbin,
 )
@@ -217,7 +218,9 @@ def yeedi_950_capabilities(
                 relocation=CapabilityExecute(SetRelocationState),
                 rooms=CapabilityEvent(RoomsEvent, [GetMapInfoV2()]),
                 set=CapabilityExecute(GetMapSet),
-                trace=CapabilityEvent(MapTraceEvent, [GetMapTrace()]),
+                trace=CapabilityEvent(
+                    MapTraceEvent, [GetMapTraceOrInfo() if clean_v2_first else GetMapTrace()]
+                ),
             ),
             network=CapabilityEvent(NetworkInfoEvent, [GetNetInfo()]),
             play_sound=CapabilityExecute(PlaySound),
@@ -279,6 +282,9 @@ _EMPTY_WITH_ACT = {"mnx7f4"}
 # first. The yeedi vac 2 pro (firmware 1.7.8, issue #9) answered code 0 to ``clean``
 # for a full and a room cleaning and stayed on its dock.
 _CLEAN_V2_FIRST = {"aaxesz"}
+# Robots without the yeedi "mop only" setting (setMopMute answered errno 500 on the
+# vac 2 pro, issue #9): the suction has no "mop only" level there.
+NO_MOP_ONLY = {"aaxesz"}
 # Recent models built on an Ecovacs DEEBOT: they reuse its deebot-client sheet instead of
 # the 950-type one. The M16 Infinity has the hardware of the DEEBOT T90 Omni (OZMO Roller
 # 3.0 mop, TruEdge 3.0, omni station with hot-water washing and hot-air drying); its
