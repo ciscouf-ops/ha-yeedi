@@ -23,7 +23,7 @@ Control your **yeedi** robot vacuum from Home Assistant: start, rooms, zones, su
 | Jul 2021 | yeedi vac station | `mnx7f4` | auto-empty station | ✅ tested by a user (#1, #3) |
 | Aug 2021 | yeedi mop station | `vthpeg`, `zwvyi2` | mop-washing station | declared, not tried yet |
 | May 2022 | yeedi vac 2 | `9t30w8` | auto-empty station | declared, not tried yet |
-| May 2022 | yeedi vac 2 pro | `aaxesz` | auto-empty station (optional bundle) | declared, not tried yet |
+| May 2022 | yeedi vac 2 pro | `aaxesz` | auto-empty station (optional bundle) | ✅ tested by a user (#8) |
 | 2022 | yeedi mop station pro | `vthpeg`, `zwvyi2` | mop-washing station | declared, not tried yet |
 | Apr 2023 | yeedi Floor 3 Station / Floor 3+ | `t5e5o6`, `kd0una`, `t6kipw`, `u3bsxq`, `rwp09o` | mop-washing station | supported natively by deebot-client |
 | Aug 2023 | yeedi cube | `6r6dbt` | auto-empty station | declared, not tried yet |

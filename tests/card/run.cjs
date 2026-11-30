@@ -103,6 +103,20 @@ function eq(a, b, what) { if (norm(a) !== norm(b)) throw new Error(`${what}: ${n
     await page.close();
   });
 
+  await test('empty map: says the map comes with the first cleaning, only before one', async () => {
+    const F = require('./fixtures.cjs');
+    const empty = { ...F.vac_max, data: { ...F.vac_max.data, rooms: [], dock: null, robot: null } };
+    FIXTURES._empty = empty;
+    let { page } = await open(browser, '_empty');
+    eq(await root(page, '.msg .hint'), 1, 'hint before any cleaning');
+    await page.close();
+    FIXTURES._empty = { ...empty, data: { ...empty.data, history: [{ end: Date.now() / 1000, minutes: 5, area: 3, rooms: [], result: 'stopped' }] } };
+    ({ page } = await open(browser, '_empty'));
+    eq(await root(page, '.msg .hint'), 0, 'no hint once a cleaning is recorded');
+    await page.close();
+    delete FIXTURES._empty;
+  });
+
   await test('M12 Pro+: slider, station row, no tank alert', async () => {
     const { page, errors } = await open(browser, 'm12_pro_plus');
     eq(errors, [], 'errors');

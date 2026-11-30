@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.15 (in progress)
+
+### Map card
+- **Before the first cleaning, the card says the map comes with it**: the robot only sends the room outlines while it cleans, so a new install showed an empty map with no explanation (#8).
+
+### Robots
+- **yeedi vac 2 pro** (`aaxesz`): map and room outlines checked by a user (#8).
+
 ## 0.2.14
 
 ### yeedi M12 Pro+ (class 6801mm), by @dpackham (#6)

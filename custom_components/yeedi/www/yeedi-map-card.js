@@ -22,7 +22,7 @@ const TEXT = {
   en: {
     clean: 'Clean', clean_all: 'Clean everything', clean_rooms: (n) => `Clean ${n} room${n > 1 ? 's' : ''}`, pause: 'Pause',
     resume: 'Resume', dock: 'Dock', clear: 'Clear', last_clean: 'Last cleaning', history: 'Recent cleanings', zone: 'Zone', clean_zone: 'Clean the zone', zone_help: 'Draw a rectangle on the map.', no_map: 'Waiting for the map…',
-    no_outline: 'The robot did not send the outline of the rooms: choose them below.',
+    no_outline: 'The robot did not send the outline of the rooms: choose them below.', map_hint: 'The map shows up during the first cleaning.',
     not_yeedi: 'This entity is not a yeedi vacuum.', fan: 'Suction', water: 'Water', station: 'Station', st_empty: 'Empty', st_wash: 'Wash', st_dry: 'Dry', clean_empty: 'Clean water empty', dirty_full: 'Dirty water full', mop_only_short: 'Off',
     states: { cleaning: 'Cleaning', returning: 'Returning to the dock', docked: 'Docked',
       idle: 'Idle', paused: 'Paused', error: 'Error' },
@@ -31,7 +31,7 @@ const TEXT = {
   fr: {
     clean: 'Nettoyer', clean_all: 'Nettoyer tout', clean_rooms: (n) => `Nettoyer ${n} pièce${n > 1 ? 's' : ''}`, pause: 'Pause',
     resume: 'Reprendre', dock: 'Base', clear: 'Effacer', last_clean: 'Dernier nettoyage', history: 'Derniers nettoyages', zone: 'Zone', clean_zone: 'Nettoyer la zone', zone_help: 'Trace un rectangle sur le plan.', no_map: 'En attente de la carte…',
-    no_outline: "Le robot n'a pas envoyé le contour des pièces : choisis-les ci-dessous.",
+    no_outline: "Le robot n'a pas envoyé le contour des pièces : choisis-les ci-dessous.", map_hint: 'La carte apparaît pendant le premier nettoyage.',
     not_yeedi: "Cette entité n'est pas un aspirateur yeedi.", fan: 'Aspiration', water: 'Eau', station: 'Station', st_empty: 'Vider', st_wash: 'Laver', st_dry: 'Sécher', clean_empty: 'Eau propre vide', dirty_full: 'Eau sale pleine', mop_only_short: 'Coupée',
     states: { cleaning: 'Nettoyage', returning: 'Retour à la base', docked: 'Sur la base',
       idle: 'À l’arrêt', paused: 'En pause', error: 'Erreur' },
@@ -40,7 +40,7 @@ const TEXT = {
   de: {
     clean: 'Reinigen', clean_all: 'Alles reinigen', clean_rooms: (n) => `${n} ${n > 1 ? 'Räume' : 'Raum'} reinigen`, pause: 'Pause',
     resume: 'Fortsetzen', dock: 'Station', clear: 'Zurücksetzen', last_clean: 'Letzte Reinigung', history: 'Letzte Reinigungen', zone: 'Zone', clean_zone: 'Zone reinigen', zone_help: 'Ziehe ein Rechteck auf der Karte.', no_map: 'Warte auf die Karte…',
-    no_outline: 'Der Roboter hat keine Raumumrisse gesendet: wähle die Räume unten aus.',
+    no_outline: 'Der Roboter hat keine Raumumrisse gesendet: wähle die Räume unten aus.', map_hint: 'Die Karte erscheint während der ersten Reinigung.',
     not_yeedi: 'Diese Entität ist kein yeedi-Staubsauger.', fan: 'Saugkraft', water: 'Wasser', station: 'Station', st_empty: 'Leeren', st_wash: 'Waschen', st_dry: 'Trocknen', clean_empty: 'Frischwasser leer', dirty_full: 'Schmutzwasser voll', mop_only_short: 'Aus',
     states: { cleaning: 'Reinigt', returning: 'Rückkehr zur Station', docked: 'An der Station',
       idle: 'Bereit', paused: 'Pausiert', error: 'Fehler' },
@@ -49,7 +49,7 @@ const TEXT = {
   es: {
     clean: 'Limpiar', clean_all: 'Limpiar todo', clean_rooms: (n) => `Limpiar ${n} habitaci${n > 1 ? 'ones' : 'ón'}`, pause: 'Pausa',
     resume: 'Reanudar', dock: 'Base', clear: 'Borrar', last_clean: 'Última limpieza', history: 'Últimas limpiezas', zone: 'Zona', clean_zone: 'Limpiar la zona', zone_help: 'Dibuja un rectángulo en el mapa.', no_map: 'Esperando el mapa…',
-    no_outline: 'El robot no envió el contorno de las habitaciones: elígelas abajo.',
+    no_outline: 'El robot no envió el contorno de las habitaciones: elígelas abajo.', map_hint: 'El mapa aparece durante la primera limpieza.',
     not_yeedi: 'Esta entidad no es una aspiradora yeedi.', fan: 'Succión', water: 'Agua', station: 'Estación', st_empty: 'Vaciar', st_wash: 'Lavar', st_dry: 'Secar', clean_empty: 'Agua limpia vacía', dirty_full: 'Agua sucia llena', mop_only_short: 'Apagada',
     states: { cleaning: 'Limpiando', returning: 'Volviendo a la base', docked: 'En la base',
       idle: 'Inactiva', paused: 'En pausa', error: 'Error' },
@@ -58,7 +58,7 @@ const TEXT = {
   it: {
     clean: 'Pulisci', clean_all: 'Pulisci tutto', clean_rooms: (n) => `Pulisci ${n} stanz${n > 1 ? 'e' : 'a'}`, pause: 'Pausa',
     resume: 'Riprendi', dock: 'Base', clear: 'Annulla', last_clean: 'Ultima pulizia', history: 'Ultime pulizie', zone: 'Zona', clean_zone: 'Pulisci la zona', zone_help: 'Disegna un rettangolo sulla mappa.', no_map: 'In attesa della mappa…',
-    no_outline: 'Il robot non ha inviato il contorno delle stanze: scegline qui sotto.',
+    no_outline: 'Il robot non ha inviato il contorno delle stanze: scegline qui sotto.', map_hint: 'La mappa compare durante la prima pulizia.',
     not_yeedi: 'Questa entità non è un aspirapolvere yeedi.', fan: 'Aspirazione', water: 'Acqua', station: 'Stazione', st_empty: 'Svuota', st_wash: 'Lava', st_dry: 'Asciuga', clean_empty: 'Acqua pulita vuota', dirty_full: 'Acqua sporca piena', mop_only_short: 'Spenta',
     states: { cleaning: 'Pulizia', returning: 'Ritorno alla base', docked: 'Alla base',
       idle: 'Inattivo', paused: 'In pausa', error: 'Errore' },
@@ -67,7 +67,7 @@ const TEXT = {
   nl: {
     clean: 'Schoonmaken', clean_all: 'Alles schoonmaken', clean_rooms: (n) => `${n} ${n > 1 ? 'kamers' : 'kamer'} schoonmaken`, pause: 'Pauze',
     resume: 'Hervatten', dock: 'Station', clear: 'Wissen', last_clean: 'Laatste schoonmaakbeurt', history: 'Recente schoonmaakbeurten', zone: 'Zone', clean_zone: 'Zone schoonmaken', zone_help: 'Teken een rechthoek op de kaart.', no_map: 'Wachten op de kaart…',
-    no_outline: 'De robot heeft geen omtrek van de kamers gestuurd: kies ze hieronder.',
+    no_outline: 'De robot heeft geen omtrek van de kamers gestuurd: kies ze hieronder.', map_hint: 'De kaart verschijnt tijdens de eerste schoonmaakbeurt.',
     not_yeedi: 'Deze entiteit is geen yeedi-stofzuiger.', fan: 'Zuigkracht', water: 'Water', station: 'Station', st_empty: 'Legen', st_wash: 'Wassen', st_dry: 'Drogen', clean_empty: 'Schoon water leeg', dirty_full: 'Vuil water vol', mop_only_short: 'Uit',
     states: { cleaning: 'Schoonmaken', returning: 'Terug naar het station', docked: 'In het station',
       idle: 'Inactief', paused: 'Gepauzeerd', error: 'Fout' },
@@ -76,7 +76,7 @@ const TEXT = {
   pl: {
     clean: 'Sprzątaj', clean_all: 'Posprzątaj wszystko', clean_rooms: (n) => `Posprzątaj ${n} ${n === 1 ? 'pomieszczenie' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'pomieszczenia' : 'pomieszczeń')}`, pause: 'Pauza',
     resume: 'Wznów', dock: 'Stacja', clear: 'Wyczyść', last_clean: 'Ostatnie sprzątanie', history: 'Ostatnie sprzątania', zone: 'Strefa', clean_zone: 'Posprzątaj strefę', zone_help: 'Narysuj prostokąt na mapie.', no_map: 'Oczekiwanie na mapę…',
-    no_outline: 'Robot nie przesłał obrysu pomieszczeń: wybierz je poniżej.',
+    no_outline: 'Robot nie przesłał obrysu pomieszczeń: wybierz je poniżej.', map_hint: 'Mapa pojawi się podczas pierwszego sprzątania.',
     not_yeedi: 'Ta encja nie jest odkurzaczem yeedi.', fan: 'Ssanie', water: 'Woda', station: 'Stacja', st_empty: 'Opróżnij', st_wash: 'Umyj', st_dry: 'Wysusz', clean_empty: 'Brak czystej wody', dirty_full: 'Brudna woda pełna', mop_only_short: 'Wył.',
     states: { cleaning: 'Sprzątanie', returning: 'Powrót do stacji', docked: 'W stacji',
       idle: 'Bezczynny', paused: 'Wstrzymany', error: 'Błąd' },
@@ -618,8 +618,11 @@ class YeediMapCard extends HTMLElement {
 
     // Without outlines, rooms are chosen from a list.
     let list = '';
-    if (!rooms.length && d.rooms.length && this._show('buttons')) list = `<div class="msg small">${text.no_outline}</div>${this._roomChips(moving)}`;
-    if (!svg && !list) return `<div class="msg">${text.no_map}</div>`;
+    // 30/11/2026 (issue #8): the outlines only come during a cleaning; before the first
+    // one (no cleaning recorded yet), the card says so.
+    const hint = (d.history || []).length ? '' : `<div class="hint">${text.map_hint}</div>`;
+    if (!rooms.length && d.rooms.length && this._show('buttons')) list = `<div class="msg small">${text.no_outline}${hint}</div>${this._roomChips(moving)}`;
+    if (!svg && !list) return `<div class="msg">${text.no_map}${hint}</div>`;
     return svg + list;
   }
 
@@ -970,6 +973,7 @@ const STYLE = `
   @keyframes pulse { 50% { opacity: .05; } }
   .msg { padding: 24px 16px; text-align: center; color: var(--secondary-text-color); font-size: 13px; }
   .msg.small { padding: 8px 16px 4px; }
+  .msg .hint { margin-top: 6px; font-size: 12px; opacity: .85; }
   .actions { display: flex; gap: 8px; padding: 10px 16px 6px; }
   .btn.main { flex: 1 1 auto; justify-content: center; }
   .btn:disabled { opacity: .55; cursor: default; }
