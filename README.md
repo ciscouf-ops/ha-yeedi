@@ -1,38 +1,63 @@
 # <img src="custom_components/yeedi/brand/icon@2x.png" width="40" alt="" align="absmiddle"> yeedi for Home Assistant
 
-A Home Assistant integration for **yeedi** robot vacuums, through the yeedi cloud account.
+Control your **yeedi** robot vacuum from Home Assistant: start, rooms, zones, suction and water, the station, and a live map card. It logs in with the account of the yeedi app.
 
-> **Tested with a yeedi vac max** (class `04z443`, on Home Assistant 2026.11) **and, by users, with a yeedi vac station** (class `mnx7f4`) **and a yeedi M16 Infinity** (class `4e64gs`). Other yeedi models are declared on a best-effort basis and have not been tried: please open an issue (with the diagnostics file, see Troubleshooting) to report what works or not.
+[![HACS](https://img.shields.io/badge/HACS-default-41BDF5)](https://hacs.xyz) [![Release](https://img.shields.io/github/v/release/ciscouf-ops/ha-yeedi)](https://github.com/ciscouf-ops/ha-yeedi/releases/latest) [![Validate](https://github.com/ciscouf-ops/ha-yeedi/actions/workflows/validate.yml/badge.svg)](https://github.com/ciscouf-ops/ha-yeedi/actions/workflows/validate.yml)
 
-| Model | Class | Dock | Status |
-|---|---|---|---|
-| yeedi vac max | `04z443` | auto-empty station | tested |
-| yeedi vac hybrid | `h041es` | auto-empty station | declared |
-| yeedi vac station | `mnx7f4` | auto-empty station | tested by a user (#1, #3) |
-| yeedi vac 2 | `9t30w8` | auto-empty station | declared |
-| yeedi vac 2 pro | `aaxesz` | auto-empty station (optional bundle) | declared |
-| yeedi cube | `6r6dbt` | auto-empty station | declared |
-| yeedi 2 hybrid | `p5nx9u` | charging dock | declared |
-| yeedi mop station / mop station pro | `vthpeg`, `zwvyi2` | mop-washing station (no station entities yet) | declared |
-| yeedi M16 Infinity | `4e64gs` | omni station (auto-empty, mop washing and drying; washing and drying not exposed yet) | tested by a user (#2) |
-| yeedi Floor 3 Station / Floor 3+ | `t5e5o6`, `kd0una`, `t6kipw`, `u3bsxq`, `rwp09o` | mop-washing station | supported natively by deebot-client |
+<p align="center">
+  <img src="docs/card-cleaning.png" width="280" alt="Map card during a cleaning: rooms, robot, dock and trace">&nbsp;&nbsp;
+  <img src="docs/card-rooms.png" width="280" alt="Map card with two rooms selected for cleaning">
+</p>
 
-Recent models not in this table (for example the M12 Pro+ or the S20 Infinity Ultra, whose class nobody has reported yet) are set up in **experimental mode**, from the M16 Infinity base: some entities may stay unavailable. Please open an issue with the class shown in the log and the diagnostics, so the model can be added. The older models using the legacy XML protocol (yeedi K650, first yeedi vac) are logged as *not supported yet*.
+**Quick start:** HACS → search **yeedi** → download → restart Home Assistant → *Add integration* → **yeedi** → your yeedi e-mail and password. Details in [Installation](#installation).
+
+## Which robots work
+
+| Released | Model | Class | Dock | Status |
+|---|---|---|---|---|
+| 2020 | yeedi K650 | ? | charging dock | not supported yet (old XML protocol) |
+| 2020 | yeedi 2 hybrid | `p5nx9u` | charging dock | ✅ tested by a user (#5), room outlines drawn wrong on the map card (being looked at) |
+| 2021 | yeedi vac | ? | charging dock | not supported yet (old XML protocol) |
+| May 2021 | yeedi vac hybrid | `h041es` | auto-empty station | declared, not tried yet |
+| Jun 2021 | yeedi vac max | `04z443` | auto-empty station | ✅ tested |
+| Jul 2021 | yeedi vac station | `mnx7f4` | auto-empty station | ✅ tested by a user (#1, #3) |
+| Aug 2021 | yeedi mop station | `vthpeg`, `zwvyi2` | mop-washing station | declared, not tried yet |
+| May 2022 | yeedi vac 2 | `9t30w8` | auto-empty station | declared, not tried yet |
+| May 2022 | yeedi vac 2 pro | `aaxesz` | auto-empty station (optional bundle) | declared, not tried yet |
+| 2022 | yeedi mop station pro | `vthpeg`, `zwvyi2` | mop-washing station | declared, not tried yet |
+| Apr 2023 | yeedi Floor 3 Station / Floor 3+ | `t5e5o6`, `kd0una`, `t6kipw`, `u3bsxq`, `rwp09o` | mop-washing station | supported natively by deebot-client |
+| Aug 2023 | yeedi cube | `6r6dbt` | auto-empty station | declared, not tried yet |
+| Mar 2024 | yeedi M12 Pro+ | `6801mm` | omni station | ✅ tested by a user (#6) |
+| Jun 2024 | yeedi C12 / C12 Plus / C12 Pro Plus | ? | charging dock / auto-empty station | experimental mode |
+| Sep 2024 | yeedi C12 Combo | ? | auto-empty station + stick vacuum | experimental mode |
+| Mar 2025 | yeedi S14 Plus | ? | omni station | experimental mode |
+| May 2025 | yeedi M14 Plus | ? | omni station | experimental mode |
+| Jul 2025 | yeedi S16 Plus | ? | omni station | experimental mode |
+| Sep 2025 | yeedi S20 Infinity | ? | omni station | experimental mode |
+| Mar 2026 | yeedi M16 Infinity | `4e64gs` | omni station (auto-empty, mop washing and drying) | ✅ tested by a user (#2) |
+| May 2026 | yeedi S20 Infinity Ultra | ? | omni station | experimental mode |
+
+Your robot works, or does not? Please open an issue with the diagnostics file (see [Troubleshooting](#troubleshooting)): a model moves to "tested" as soon as someone confirms it.
+
+Release dates are the first launch found (Europe or US), so they can differ by a few months in your country. "?" means nobody has reported the class yet: these robots are set up in **experimental mode**, from the M16 Infinity base, and some entities may stay unavailable. Please open an issue with the class shown in the log and the diagnostics, so the model can be added. The M12 Max Plus, M12 Pro Gen 2 and C14 Pro Plus are announced but not sold yet.
 
 yeedi is an Ecovacs brand: the robots speak the same protocol as the Deebots, but the official Ecovacs integration cannot log into a yeedi account. This integration logs in with the yeedi application identity and reuses [deebot-client](https://github.com/DeebotUniverse/client.py), the library behind the official integration, with the yeedi specifics added (login, model sheets, map discovery).
 
 ## Features
 
 - Configuration in the UI (e-mail, password, country), credentials stored by Home Assistant
+- In English, French, German, Spanish, Italian, Dutch and Polish (integration and map card)
 - `vacuum` entity: start, pause, stop, return to dock, locate, fan speed (Standard / Max / Max+) and **mop only** (vacuum motor off)
 - Room cleaning with the native **segments** of Home Assistant (`vacuum.clean_area`), rooms cleaned in the order given
 - Actions **`yeedi.clean_rooms`** (by room number *or name*) and **`yeedi.clean_zone`** (a rectangle in metres), plus `vacuum.send_command` with `spot_area` / `custom_area`
-- Sensors: battery, error, area and duration of the last cleaning, totals, consumables (main brush, filter, side brush)
+- Sensors: battery, **problem** (what is wrong, in words: stuck, brush tangled, dustbin full, dock not found…, with the robot code as an attribute), error code, area and duration of the last cleaning, totals, consumables (main brush, filter, side brush, and dust bag and mop pad on the robots that report them)
+- **Last cleaning** sensor: when the last cleaning ended, with its duration, area, the rooms in the order they were cleaned and whether it finished on the dock; the last 10 cleanings are in its `history` attribute. Recorded by ha-yeedi from the moment you install this version.
+- Mop-washing stations (M16 Infinity, M12 Pro+): "Wash the mop" and "Dry the mop" buttons, and "Clean water tank empty" and "Dirty water tank full" problem sensors. The station measures no water level, it only reports these as errors.
 - During a cleaning: **current room**, **remaining time** and **estimated end** sensors, learned from the time the robot spent in each room on previous cleanings (the map card shows them under the controls, with a progress bar)
-- Selects: **suction power** (Standard / Max / Max+ / mop only), **water flow level**
-- Switches: **continuous cleaning**, **carpet boost**, **advanced mode**; number: **volume**
-- Buttons: **relocate**, **reset** of each consumable counter, **clear the map** (disabled by default); with the *auto-empty station* option (integration → Configure): **empty the dustbin** button and **auto-empty** select
-- **Map card included**: rooms, dock, robot and trace of the current cleaning, room selection by tapping the map, zone cleaning by drawing a rectangle, no-mop zones and virtual walls
+- Selects: **suction power** (Standard / Max / Max+ / mop only), **water flow level**, **cleaning mode** (vacuum, mop, both, mop after vacuum; recent models), **active map** (robots that keep one map per floor)
+- Switches: **continuous cleaning**, **carpet boost**, **advanced mode**, and on the robots that have them **child lock**, **obstacle avoidance (TrueDetect)**, **voice assistant**, **edge cleaning**, **multiple maps**…; numbers: **volume**, and on recent models **passes per cleaning** and **mop wash interval**. Each robot only gets the settings its model declares. A do-not-disturb schedule is not available: deebot-client does not support it yet.
+- Buttons: **relocate**, **reset** of each consumable counter, **clear the map** (disabled by default; ⚠️ it deletes the map on the robot, so in the yeedi app too, and you have to map your home again); with the *auto-empty station* option (integration → Configure): **empty the dustbin** button and **auto-empty** select
+- **Map card included**: rooms, dock, robot and trace of the current cleaning, room selection by tapping the map (numbered in the order they will be cleaned, also during a cleaning, the current room in colour), zone cleaning by drawing a rectangle, no-mop zones and virtual walls, recent cleanings (optional)
 
 ## Installation
 
@@ -63,7 +88,7 @@ data:
   cleanings: 1          # 1 or 2 passes
 ```
 
-and `yeedi.clean_zone` cleans a rectangle, given in metres from the map origin (the card shows the robot coordinates while you draw a zone):
+and `yeedi.clean_zone` cleans a rectangle, given in metres from the map origin (the card shows the robot coordinates while you draw a zone). The robot works in millimetres, so use up to 3 decimals: `-1.051` is 1051 mm, the value you see in the logs:
 
 ```yaml
 action: yeedi.clean_zone
@@ -104,26 +129,32 @@ The room ids and names are in the `rooms` attribute of the vacuum entity.
 The integration ships its own Lovelace card, loaded automatically (no extra resource to add):
 
 <p align="center">
-  <img src="docs/card-cleaning.png" width="300" alt="Map card during a cleaning: rooms, robot, dock and trace">&nbsp;&nbsp;
-  <img src="docs/card-rooms.png" width="300" alt="Map card with two rooms selected for cleaning">
-</p>
-<p align="center">
   <img src="docs/card-zone.png" width="300" alt="Map card in zone mode: a rectangle drawn on the plan, no-mop zone and virtual wall">&nbsp;&nbsp;
   <img src="docs/card-dark.png" width="300" alt="Map card in a dark theme">
 </p>
 
-*Preview rendered with a fictional flat; the card draws the outlines your robot reports.*
-
+*Previews rendered with a fictional flat; the card draws the outlines your robot reports.*
 
 ```yaml
 type: custom:yeedi-map-card
 entity: vacuum.yeedi_vac_max
 title: Vacuum          # optional
-controls: true         # optional: buttons, suction and water level under the map
 room_names:            # optional: your own room names (room id -> name)
   2: Living room
   3: Bedroom
+show:                  # optional: everything is shown by default, hide what you don't want
+  trace: false
+  station: false
 ```
+
+<p>
+  <img src="docs/card-compact.png" width="300" alt="Compact map card: map and clean buttons only">&nbsp;&nbsp;
+  <img src="docs/card-no-map.png" width="300" alt="Map card without the map: rooms as buttons, suction and water">
+</p>
+
+*Left: `show: {trace: false, zone: false, suction: false, water: false, station: false, footer: false}`. Right: `show: {map: false, footer: false}`.*
+
+Parts you can hide with `show`: `name`, `status`, `battery`, `battery_percent` (the percentage next to the battery icon), `tanks` (station water alerts), `map`, `room_names`, `restrictions` (no-mop zones and virtual walls), `dock`, `robot`, `trace`, `buttons` (clean, pause, dock), `zone`, `suction`, `water`, `station`, `footer` (last cleaning or progress), and `history` (the last 3 cleanings, hidden unless you set `history: true`). The card editor has the same switches under "What the card shows". Without the map, the rooms show as buttons. The older `controls: false` still works.
 
 Room names come, in this order, from `room_names`, from the Home Assistant area each room is associated with (vacuum entity settings → segments), and from the robot.
 
@@ -135,7 +166,7 @@ yeedi robots only send the outline of their rooms now and then, mostly while cle
 
 ## Known limitations
 
-- Only the yeedi vac max, the yeedi vac station and the yeedi M16 Infinity have been tested. Other models may expose different settings or report their map differently.
+- Only the yeedi vac max, the yeedi vac station, the yeedi M16 Infinity, the yeedi M12 Pro+ and the yeedi 2 hybrid have been tested. Other models may expose different settings or report their map differently.
 - Room names are the generic ones reported by the robot (Living room, Bedroom…). Custom names from the yeedi app are not available through the cloud API.
 - No map image (walls and floor) as in the yeedi app: the card draws the outline of the rooms reported by the robot.
 - The remaining time is an estimate: it starts from the room areas (1.2 min/m²) and improves with each cleaning, as the integration learns how long each room takes. A zone cleaning has no estimate.

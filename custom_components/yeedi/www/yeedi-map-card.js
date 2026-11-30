@@ -6,60 +6,81 @@
  *   title: Vacuum            # optional
  *   room_names:              # optional, room id -> name
  *     2: Living room
- *   controls: true           # optional, buttons and settings under the map
+ *   show:                    # optional, everything is shown by default
+ *     name: false            #   hide one part: name, status, battery, battery_percent,
+ *     trace: false           #   tanks, map, room_names, restrictions, dock, robot, trace,
+ *                            #   buttons, zone, suction, water, station, footer
  *
  * Draws the rooms reported by the robot, the dock, the robot and the trace of the
  * current cleaning. Tap rooms to choose them (the numbers give the order), then
  * "Clean". The data comes live from the integration (WebSocket "yeedi/map/subscribe").
  */
 
-const CARD_VERSION = '0.2.9';
+const CARD_VERSION = '0.2.14';
 
 const TEXT = {
   en: {
     clean: 'Clean', clean_all: 'Clean everything', clean_rooms: (n) => `Clean ${n} room${n > 1 ? 's' : ''}`, pause: 'Pause',
-    resume: 'Resume', dock: 'Dock', clear: 'Clear', last_clean: 'Last cleaning', zone: 'Zone', clean_zone: 'Clean the zone', zone_help: 'Draw a rectangle on the map.', no_map: 'Waiting for the map…',
+    resume: 'Resume', dock: 'Dock', clear: 'Clear', last_clean: 'Last cleaning', history: 'Recent cleanings', zone: 'Zone', clean_zone: 'Clean the zone', zone_help: 'Draw a rectangle on the map.', no_map: 'Waiting for the map…',
     no_outline: 'The robot did not send the outline of the rooms: choose them below.',
-    not_yeedi: 'This entity is not a yeedi vacuum.', fan: 'Suction', water: 'Water', mop_only_short: 'Off',
+    not_yeedi: 'This entity is not a yeedi vacuum.', fan: 'Suction', water: 'Water', station: 'Station', st_empty: 'Empty', st_wash: 'Wash', st_dry: 'Dry', clean_empty: 'Clean water empty', dirty_full: 'Dirty water full', mop_only_short: 'Off',
     states: { cleaning: 'Cleaning', returning: 'Returning to the dock', docked: 'Docked',
       idle: 'Idle', paused: 'Paused', error: 'Error' },
     since: 'started at', end_at: 'ends around', left: (n) => `~${n} min left`,
   },
   fr: {
     clean: 'Nettoyer', clean_all: 'Nettoyer tout', clean_rooms: (n) => `Nettoyer ${n} pièce${n > 1 ? 's' : ''}`, pause: 'Pause',
-    resume: 'Reprendre', dock: 'Base', clear: 'Effacer', last_clean: 'Dernier nettoyage', zone: 'Zone', clean_zone: 'Nettoyer la zone', zone_help: 'Trace un rectangle sur le plan.', no_map: 'En attente de la carte…',
+    resume: 'Reprendre', dock: 'Base', clear: 'Effacer', last_clean: 'Dernier nettoyage', history: 'Derniers nettoyages', zone: 'Zone', clean_zone: 'Nettoyer la zone', zone_help: 'Trace un rectangle sur le plan.', no_map: 'En attente de la carte…',
     no_outline: "Le robot n'a pas envoyé le contour des pièces : choisis-les ci-dessous.",
-    not_yeedi: "Cette entité n'est pas un aspirateur yeedi.", fan: 'Aspiration', water: 'Eau', mop_only_short: 'Coupée',
+    not_yeedi: "Cette entité n'est pas un aspirateur yeedi.", fan: 'Aspiration', water: 'Eau', station: 'Station', st_empty: 'Vider', st_wash: 'Laver', st_dry: 'Sécher', clean_empty: 'Eau propre vide', dirty_full: 'Eau sale pleine', mop_only_short: 'Coupée',
     states: { cleaning: 'Nettoyage', returning: 'Retour à la base', docked: 'Sur la base',
       idle: 'À l’arrêt', paused: 'En pause', error: 'Erreur' },
     since: 'commencé à', end_at: 'fin vers', left: (n) => `reste ~${n} min`,
   },
   de: {
     clean: 'Reinigen', clean_all: 'Alles reinigen', clean_rooms: (n) => `${n} ${n > 1 ? 'Räume' : 'Raum'} reinigen`, pause: 'Pause',
-    resume: 'Fortsetzen', dock: 'Station', clear: 'Zurücksetzen', last_clean: 'Letzte Reinigung', zone: 'Zone', clean_zone: 'Zone reinigen', zone_help: 'Ziehe ein Rechteck auf der Karte.', no_map: 'Warte auf die Karte…',
+    resume: 'Fortsetzen', dock: 'Station', clear: 'Zurücksetzen', last_clean: 'Letzte Reinigung', history: 'Letzte Reinigungen', zone: 'Zone', clean_zone: 'Zone reinigen', zone_help: 'Ziehe ein Rechteck auf der Karte.', no_map: 'Warte auf die Karte…',
     no_outline: 'Der Roboter hat keine Raumumrisse gesendet: wähle die Räume unten aus.',
-    not_yeedi: 'Diese Entität ist kein yeedi-Staubsauger.', fan: 'Saugkraft', water: 'Wasser', mop_only_short: 'Aus',
+    not_yeedi: 'Diese Entität ist kein yeedi-Staubsauger.', fan: 'Saugkraft', water: 'Wasser', station: 'Station', st_empty: 'Leeren', st_wash: 'Waschen', st_dry: 'Trocknen', clean_empty: 'Frischwasser leer', dirty_full: 'Schmutzwasser voll', mop_only_short: 'Aus',
     states: { cleaning: 'Reinigt', returning: 'Rückkehr zur Station', docked: 'An der Station',
       idle: 'Bereit', paused: 'Pausiert', error: 'Fehler' },
     since: 'gestartet um', end_at: 'Ende gegen', left: (n) => `noch ~${n} Min.`,
   },
   es: {
     clean: 'Limpiar', clean_all: 'Limpiar todo', clean_rooms: (n) => `Limpiar ${n} habitaci${n > 1 ? 'ones' : 'ón'}`, pause: 'Pausa',
-    resume: 'Reanudar', dock: 'Base', clear: 'Borrar', last_clean: 'Última limpieza', zone: 'Zona', clean_zone: 'Limpiar la zona', zone_help: 'Dibuja un rectángulo en el mapa.', no_map: 'Esperando el mapa…',
+    resume: 'Reanudar', dock: 'Base', clear: 'Borrar', last_clean: 'Última limpieza', history: 'Últimas limpiezas', zone: 'Zona', clean_zone: 'Limpiar la zona', zone_help: 'Dibuja un rectángulo en el mapa.', no_map: 'Esperando el mapa…',
     no_outline: 'El robot no envió el contorno de las habitaciones: elígelas abajo.',
-    not_yeedi: 'Esta entidad no es una aspiradora yeedi.', fan: 'Succión', water: 'Agua', mop_only_short: 'Apagada',
+    not_yeedi: 'Esta entidad no es una aspiradora yeedi.', fan: 'Succión', water: 'Agua', station: 'Estación', st_empty: 'Vaciar', st_wash: 'Lavar', st_dry: 'Secar', clean_empty: 'Agua limpia vacía', dirty_full: 'Agua sucia llena', mop_only_short: 'Apagada',
     states: { cleaning: 'Limpiando', returning: 'Volviendo a la base', docked: 'En la base',
       idle: 'Inactiva', paused: 'En pausa', error: 'Error' },
     since: 'iniciada a las', end_at: 'fin hacia las', left: (n) => `quedan ~${n} min`,
   },
   it: {
     clean: 'Pulisci', clean_all: 'Pulisci tutto', clean_rooms: (n) => `Pulisci ${n} stanz${n > 1 ? 'e' : 'a'}`, pause: 'Pausa',
-    resume: 'Riprendi', dock: 'Base', clear: 'Annulla', last_clean: 'Ultima pulizia', zone: 'Zona', clean_zone: 'Pulisci la zona', zone_help: 'Disegna un rettangolo sulla mappa.', no_map: 'In attesa della mappa…',
+    resume: 'Riprendi', dock: 'Base', clear: 'Annulla', last_clean: 'Ultima pulizia', history: 'Ultime pulizie', zone: 'Zona', clean_zone: 'Pulisci la zona', zone_help: 'Disegna un rettangolo sulla mappa.', no_map: 'In attesa della mappa…',
     no_outline: 'Il robot non ha inviato il contorno delle stanze: scegline qui sotto.',
-    not_yeedi: 'Questa entità non è un aspirapolvere yeedi.', fan: 'Aspirazione', water: 'Acqua', mop_only_short: 'Spenta',
+    not_yeedi: 'Questa entità non è un aspirapolvere yeedi.', fan: 'Aspirazione', water: 'Acqua', station: 'Stazione', st_empty: 'Svuota', st_wash: 'Lava', st_dry: 'Asciuga', clean_empty: 'Acqua pulita vuota', dirty_full: 'Acqua sporca piena', mop_only_short: 'Spenta',
     states: { cleaning: 'Pulizia', returning: 'Ritorno alla base', docked: 'Alla base',
       idle: 'Inattivo', paused: 'In pausa', error: 'Errore' },
     since: 'iniziata alle', end_at: 'fine verso le', left: (n) => `mancano ~${n} min`,
+  },
+  nl: {
+    clean: 'Schoonmaken', clean_all: 'Alles schoonmaken', clean_rooms: (n) => `${n} ${n > 1 ? 'kamers' : 'kamer'} schoonmaken`, pause: 'Pauze',
+    resume: 'Hervatten', dock: 'Station', clear: 'Wissen', last_clean: 'Laatste schoonmaakbeurt', history: 'Recente schoonmaakbeurten', zone: 'Zone', clean_zone: 'Zone schoonmaken', zone_help: 'Teken een rechthoek op de kaart.', no_map: 'Wachten op de kaart…',
+    no_outline: 'De robot heeft geen omtrek van de kamers gestuurd: kies ze hieronder.',
+    not_yeedi: 'Deze entiteit is geen yeedi-stofzuiger.', fan: 'Zuigkracht', water: 'Water', station: 'Station', st_empty: 'Legen', st_wash: 'Wassen', st_dry: 'Drogen', clean_empty: 'Schoon water leeg', dirty_full: 'Vuil water vol', mop_only_short: 'Uit',
+    states: { cleaning: 'Schoonmaken', returning: 'Terug naar het station', docked: 'In het station',
+      idle: 'Inactief', paused: 'Gepauzeerd', error: 'Fout' },
+    since: 'gestart om', end_at: 'klaar rond', left: (n) => `nog ~${n} min`,
+  },
+  pl: {
+    clean: 'Sprzątaj', clean_all: 'Posprzątaj wszystko', clean_rooms: (n) => `Posprzątaj ${n} ${n === 1 ? 'pomieszczenie' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'pomieszczenia' : 'pomieszczeń')}`, pause: 'Pauza',
+    resume: 'Wznów', dock: 'Stacja', clear: 'Wyczyść', last_clean: 'Ostatnie sprzątanie', history: 'Ostatnie sprzątania', zone: 'Strefa', clean_zone: 'Posprzątaj strefę', zone_help: 'Narysuj prostokąt na mapie.', no_map: 'Oczekiwanie na mapę…',
+    no_outline: 'Robot nie przesłał obrysu pomieszczeń: wybierz je poniżej.',
+    not_yeedi: 'Ta encja nie jest odkurzaczem yeedi.', fan: 'Ssanie', water: 'Woda', station: 'Stacja', st_empty: 'Opróżnij', st_wash: 'Umyj', st_dry: 'Wysusz', clean_empty: 'Brak czystej wody', dirty_full: 'Brudna woda pełna', mop_only_short: 'Wył.',
+    states: { cleaning: 'Sprzątanie', returning: 'Powrót do stacji', docked: 'W stacji',
+      idle: 'Bezczynny', paused: 'Wstrzymany', error: 'Błąd' },
+    since: 'rozpoczęto o', end_at: 'koniec około', left: (n) => `zostało ~${n} min`,
   },
 };
 
@@ -82,6 +103,14 @@ const ROOM_NAMES = {
     'Study': 'Studio', 'Kitchen': 'Cucina', 'Bathroom': 'Bagno', 'Laundry': 'Lavanderia', 'Lounge': 'Salotto',
     'Storeroom': 'Ripostiglio', 'Kids room': 'Cameretta', 'Sunroom': 'Veranda', 'Corridor': 'Corridoio',
     'Balcony': 'Balcone', 'Gym': 'Palestra' },
+  nl: { 'Default': 'Kamer', 'Living Room': 'Woonkamer', 'Dining Room': 'Eetkamer', 'Bedroom': 'Slaapkamer',
+    'Study': 'Werkkamer', 'Kitchen': 'Keuken', 'Bathroom': 'Badkamer', 'Laundry': 'Washok', 'Lounge': 'Zitkamer',
+    'Storeroom': 'Berging', 'Kids room': 'Kinderkamer', 'Sunroom': 'Serre', 'Corridor': 'Gang',
+    'Balcony': 'Balkon', 'Gym': 'Fitnessruimte' },
+  pl: { 'Default': 'Pomieszczenie', 'Living Room': 'Salon', 'Dining Room': 'Jadalnia', 'Bedroom': 'Sypialnia',
+    'Study': 'Gabinet', 'Kitchen': 'Kuchnia', 'Bathroom': 'Łazienka', 'Laundry': 'Pralnia', 'Lounge': 'Pokój dzienny',
+    'Storeroom': 'Schowek', 'Kids room': 'Pokój dziecięcy', 'Sunroom': 'Oranżeria', 'Corridor': 'Korytarz',
+    'Balcony': 'Balkon', 'Gym': 'Siłownia' },
 };
 
 // Icons for the suction and water levels (fallbacks by position: _0, _1, …).
@@ -100,6 +129,20 @@ function pointInPolygon(x, y, poly) {
   return inside;
 }
 
+// Parts of the card that can be hidden (show: {key: false}). The keys of the
+// second group are the ones the older option "controls: false" used to hide.
+const SHOW_KEYS = ['name', 'status', 'battery', 'battery_percent', 'tanks', 'map', 'room_names', 'restrictions', 'dock', 'robot', 'trace'];
+const CONTROL_KEYS = ['buttons', 'zone', 'suction', 'water', 'station', 'footer'];
+// Parts shown only when asked for (show: {history: true}).
+const OFF_KEYS = ['history'];
+
+function showPart(config, key) {
+  const s = (config && config.show) || {};
+  if (key in s) return s[key] !== false;
+  if (OFF_KEYS.includes(key)) return false;
+  return !(CONTROL_KEYS.includes(key) && config && config.controls === false);
+}
+
 const MIN_ZONE_MM = 1000; // smallest side of a zone sent to the robot
 const PALETTE = ['#4f8edc', '#e0a04a', '#5bb07a', '#c46fb8', '#d96a5c', '#4fb3bf', '#9a8bd6', '#b5a046'];
 
@@ -112,13 +155,15 @@ class YeediMapCard extends HTMLElement {
     const entity = Object.values(hass.entities || {}).find(
       (e) => e.platform === 'yeedi' && e.entity_id.startsWith('vacuum.'),
     );
-    return { entity: entity ? entity.entity_id : '', controls: true };
+    return { entity: entity ? entity.entity_id : '' };
   }
+
+  _show(key) { return showPart(this._config, key); }
 
   setConfig(config) {
     if (!config || !config.entity) throw new Error('entity is required');
     const changed = !this._config || this._config.entity !== config.entity;
-    this._config = { controls: true, ...config };
+    this._config = { ...config };
     this._selected = [];
     this._zoneMode = false; // drawing a rectangle to clean instead of picking rooms
     this._zone = null; // {x1, y1, x2, y2} in robot coordinates (mm)
@@ -133,7 +178,7 @@ class YeediMapCard extends HTMLElement {
     if (first || !this._unsub) this._subscribe();
     const st = hass.states[this._config.entity];
     const key = st ? `${st.state}|${st.last_updated}|${this._otherStates()}` : '';
-    if (key !== this._key) { this._key = key; this._render(); }
+    if (key !== this._key && !this._sliding) { this._key = key; this._render(); }
   }
 
   getCardSize() { return 6; }
@@ -183,19 +228,21 @@ class YeediMapCard extends HTMLElement {
     const key = JSON.stringify([d.map_id, rooms.map((r) => [r.id, r.outline]), d.dock, d.no_mop, d.walls, this._geo.x0, this._geo.y1, true, this._zoneMode, this._zone, this._selected, this._active]);
     if (key !== this._mapKey) return false;
     const g = svg.querySelector('.robotg');
-    if (!g) return false;
+    if (!g && this._show('robot')) return false;
+    if (g) {
     g.style.transform = `translate(${rx.toFixed(0)}px,${ry.toFixed(0)}px) scale(${this._scale})`;
     const a = ((d.robot.a || 0) * Math.PI) / 180;
     const line = g.querySelector('.heading');
     if (line) { line.setAttribute('x2', (Math.cos(a) * 120).toFixed(0)); line.setAttribute('y2', (-Math.sin(a) * 120).toFixed(0)); }
-    if (d.trace && d.trace.length > 1) {
+    }
+    if (this._show('trace') && d.trace && d.trace.length > 1) {
       let band = svg.querySelector('.band');
       if (!band) return false;
       band.setAttribute('d', this._smoothPath(d.trace, X, Y));
     }
     // Footer (room, end time, time left) and progress bar.
     const foot = root.querySelector('.foot');
-    if (d.progress) {
+    if (d.progress && this._show('footer')) {
       const html = this._progressFoot();
       if (!foot || !html) return false;
       const tmp = document.createElement('div');
@@ -214,7 +261,8 @@ class YeediMapCard extends HTMLElement {
     return { text: TEXT[lang] || TEXT.en, rooms: ROOM_NAMES[lang] || {} };
   }
 
-  // Entities of the same robot: battery sensor and water flow select.
+  // Entities of the same robot: battery sensor, water flow (select, or number on the
+  // recent models) and the water tank problems of a mop-washing station.
   _related() {
     const ent = this._hass?.entities?.[this._config.entity];
     if (!ent || !ent.device_id) return {};
@@ -222,17 +270,26 @@ class YeediMapCard extends HTMLElement {
     const battery = same.find((e) => e.entity_id.startsWith('sensor.')
       && this._hass.states[e.entity_id]?.attributes?.device_class === 'battery');
     const water = same.find((e) => e.entity_id.startsWith('select.')
-      && (e.translation_key === 'water_amount' || /water/.test(e.entity_id)));
+      && (e.translation_key === 'water_amount' || /water/.test(e.entity_id)))
+      || same.find((e) => e.entity_id.startsWith('number.') && e.translation_key === 'water_amount');
+    const tank = (key) => same.find((e) => e.entity_id.startsWith('binary_sensor.') && e.translation_key === key)?.entity_id;
     const suction = same.find((e) => e.entity_id.startsWith('select.') && e.translation_key === 'suction');
     const area = same.find((e) => e.entity_id.startsWith('sensor.') && e.translation_key === 'stats_area');
     const time = same.find((e) => e.entity_id.startsWith('sensor.') && e.translation_key === 'stats_time');
     return { battery: battery?.entity_id, water: water?.entity_id, suction: suction?.entity_id,
-      area: area?.entity_id, time: time?.entity_id };
+      area: area?.entity_id, time: time?.entity_id,
+      cleanEmpty: tank('clean_water_empty'), dirtyFull: tank('dirty_water_full'),
+      // Station buttons: only those the robot has (empty on auto-empty stations; wash and
+      // dry the mop on mop-washing stations).
+      station: ['station_empty_dustbin', 'station_wash_mop', 'station_dry_mop']
+        .map((k) => same.find((e) => e.entity_id.startsWith('button.') && e.translation_key === k))
+        .filter(Boolean).map((e) => ({ key: e.translation_key, entity: e.entity_id })) };
   }
 
   _otherStates() {
     const r = this._related();
-    return [r.battery, r.water, r.suction, r.area, r.time].map((e) => (e ? this._hass.states[e]?.state : '')).join('|');
+    return [r.battery, r.water, r.suction, r.area, r.time, r.cleanEmpty, r.dirtyFull]
+      .map((e) => (e ? this._hass.states[e]?.state : '')).join('|');
   }
 
   // Name of a room: the card's own setting, else the Home Assistant area the room is
@@ -311,6 +368,9 @@ class YeediMapCard extends HTMLElement {
     if (!this.shadowRoot) {
       this.attachShadow({ mode: 'open' });
       this.shadowRoot.addEventListener('click', (ev) => this._onClick(ev));
+      // Water slider: the value follows the finger, the robot gets it when the finger lifts.
+      this.shadowRoot.addEventListener('input', (ev) => this._onWater(ev, false));
+      this.shadowRoot.addEventListener('change', (ev) => this._onWater(ev, true));
       this.shadowRoot.addEventListener('pointerdown', (ev) => this._onPointer(ev, 'down'));
       this.shadowRoot.addEventListener('pointermove', (ev) => this._onPointer(ev, 'move'));
       this.shadowRoot.addEventListener('pointerup', (ev) => this._onPointer(ev, 'up'));
@@ -329,32 +389,38 @@ class YeediMapCard extends HTMLElement {
       const charging = docked && pct < 100;
       // Colour: charging = blue, full/ok = green, getting low = orange, needs charging = red.
       const tone = charging ? 'charging' : pct >= 50 ? 'ok' : pct >= 20 ? 'low' : 'empty';
-      // A drawn battery: the fill is the level, the percentage sits inside it.
+      // A small drawn battery (the fill is the level), the percentage written next to it in plain text
+      // unless show.battery_percent is false (then the percentage is only in the tooltip).
       const w = Math.round(36 * pct / 100);
-      const bolt = charging ? '<path class="bolt" d="M35.5 1.5 L31.5 9 H34.5 L33 14.5 L38 7 H35 Z"/>' : '';
-      bat = `<svg class="bat ${tone}" viewBox="0 0 44 16" width="44" height="16" aria-label="${pct} %">
+      const bolt = charging ? '<path class="bolt" d="M21.5 1.5 L17.5 9 H20.5 L19 14.5 L24 7 H21 Z"/>' : '';
+      const txt = this._show('battery_percent');
+      bat = `<span class="batt" title="${pct} %"${txt ? '' : ` role="img" aria-label="${pct} %"`}><svg class="bat ${tone}" viewBox="0 0 44 16" width="26" height="10" aria-hidden="true">
         <rect class="shell" x="0.5" y="0.5" width="39" height="15" rx="3"/>
         <rect class="tip" x="40.5" y="5" width="3" height="6" rx="1"/>
-        <rect class="fill" x="2" y="2" width="${w}" height="12" rx="2"/>
-        <text x="20" y="12">${pct}%</text>${bolt}
-      </svg>`;
+        <rect class="fill" x="2" y="2" width="${w}" height="12" rx="2"/>${bolt}
+      </svg>${txt ? `<span class="pct">${pct} %</span>` : ''}</span>`;
     }
-    const status = [esc(text.states[st?.state] || st?.state || ''), bat].filter(Boolean).join('<span class="sep">·</span>');
+    // Water tanks of a mop-washing station: only shown when something has to be done.
+    const tanks = [[r.cleanEmpty, 'mdi:water-off-outline', text.clean_empty], [r.dirtyFull, 'mdi:water-alert-outline', text.dirty_full]]
+      .filter(([e]) => e && this._hass.states[e]?.state === 'on')
+      .map(([, icon, label]) => `<span class="tank"><ha-icon icon="${icon}"></ha-icon>${esc(label)}</span>`);
+    const status = [this._show('status') ? esc(text.states[st?.state] || st?.state || '') : '', this._show('battery') ? bat : '']
+      .filter(Boolean).join('<span class="sep">·</span>');
+    const name = this._show('name') ? `<div class="title">${esc(title)}</div>` : '';
 
     let body;
     if (this._error) body = `<div class="msg">${text[this._error]}</div>`;
     else if (!this._data) body = `<div class="msg">${text.no_map}</div>`;
+    else if (!this._show('map')) body = this._show('buttons') && this._data && this._data.rooms.length ? `<div class="nomap">${this._roomChips(moving)}</div>` : '';
     else body = this._map(moving);
 
     this.shadowRoot.innerHTML = `
       <style>${STYLE}</style>
       <ha-card>
-        <div class="head">
-          <div class="title">${esc(title)}</div>
-          <div class="status">${status}</div>
-        </div>
+        ${name || status ? `<div class="head">${name}<div class="status">${status}</div></div>` : ''}
+        ${tanks.length && this._show('tanks') ? `<div class="tanks">${tanks.join('')}</div>` : ''}
         ${body}
-        ${this._config.controls !== false && st ? this._controls(st, r, moving) : ''}
+        ${st ? this._controls(st, r, moving) : ''}
       </ha-card>`;
   }
 
@@ -466,7 +532,7 @@ class YeediMapCard extends HTMLElement {
       const P = (list) => list.map(([x, y]) => `${X(x).toFixed(0)},${Y(y).toFixed(0)}`).join(' ');
       const u = Math.max(W, H) / 100; // drawing unit: 1 % of the map
       const font = Math.round(u * 2.5);
-      const choose = !moving;
+      const choose = !moving && this._show('buttons'); // rooms are picked for the Clean button
       const paths = {};
       const job = this._activeJob();
       rooms.forEach((room) => { paths[room.id] = this._roomPath(room.outline, X, Y); });
@@ -483,7 +549,7 @@ class YeediMapCard extends HTMLElement {
       if (hasSel || (job && job.rooms.length)) rooms.forEach((room) => {
         if (this._selected.includes(room.id) || (job && job.rooms.includes(room.id))) s += `<path class="selring" data-room="${room.id}" d="${paths[room.id]}"/>`;
       });
-      if (moving && d.trace && d.trace.length > 1) {
+      if (moving && this._show('trace') && d.trace && d.trace.length > 1) {
         if (rooms.length) s += `<clipPath id="inside">${rooms.map((x) => `<path d="${paths[x.id]}"/>`).join('')}</clipPath>`;
         const clip = rooms.length ? ' clip-path="url(#inside)"' : '';
         // One band as wide as the robot, on a lightly smoothed path: a single
@@ -491,7 +557,7 @@ class YeediMapCard extends HTMLElement {
         s += `<path class="band" d="${this._smoothPath(d.trace, X, Y)}"${clip}/>`;
       }
       // Restrictions set in the yeedi app: no-mop zones (hatched) and virtual walls (red).
-      if ((d.no_mop && d.no_mop.length) || (d.walls && d.walls.length)) {
+      if (this._show('restrictions') && ((d.no_mop && d.no_mop.length) || (d.walls && d.walls.length))) {
         s += `<defs><pattern id="hatch" width="${(u * 1.2).toFixed(0)}" height="${(u * 1.2).toFixed(0)}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <line x1="0" y1="0" x2="0" y2="${(u * 1.2).toFixed(0)}" class="hatchline"/></pattern></defs>`;
         (d.no_mop || []).forEach((z) => { if (z.points.length > 1) s += `<polygon class="nomop" points="${P(z.points)}"/>`; });
@@ -506,14 +572,19 @@ class YeediMapCard extends HTMLElement {
       rooms.forEach((room) => {
         const rx = room.outline.map((p) => p[0]), ry = room.outline.map((p) => p[1]);
         const cx = X((Math.min(...rx) + Math.max(...rx)) / 2), cy = Y((Math.min(...ry) + Math.max(...ry)) / 2);
-        const sel = this._selected.indexOf(room.id);
+        // Order: of the rooms picked, or (28/11/2026) of the rooms of the running cleaning.
+        let sel = this._selected.indexOf(room.id);
+        const plan = job && job.rooms.length ? job.rooms : (moving && d.progress && d.progress.planned) || [];
+        const inJob = sel < 0 && plan.length > 1 ? plan.indexOf(room.id) : -1;
+        if (inJob >= 0) sel = inJob;
+        const now = inJob >= 0 && d.progress && d.progress.room_id === room.id;
         const lab = this._roomLabel(this._roomName(room), Math.max(...rx) - Math.min(...rx), u);
         const lh = lab.font * 1.15, nl = lab.lines.length;
-        const block = (y0) => lab.lines.map((l, k) => `<text class="name" x="${cx}" y="${(y0 + (k - (nl - 1) / 2) * lh).toFixed(0)}" font-size="${lab.font}">${esc(l)}</text>`).join('');
+        const block = (y0) => (!this._show('room_names') ? '' : lab.lines.map((l, k) => `<text class="name" x="${cx}" y="${(y0 + (k - (nl - 1) / 2) * lh).toFixed(0)}" font-size="${lab.font}">${esc(l)}</text>`).join(''));
         if (sel >= 0) {
           // Order badge above the name.
           const r = font * 0.8, by = cy - font * 0.7 - (nl * lh) / 2;
-          s += `<circle class="badge" cx="${cx}" cy="${by}" r="${r}" data-room="${room.id}"/>
+          s += `<circle class="badge${inJob >= 0 ? (now ? ' now' : ' job') : ''}" cx="${cx}" cy="${by}" r="${r}" data-room="${room.id}"/>
             <text class="badgetxt" x="${cx}" y="${by}" font-size="${Math.round(font * 1.05)}" data-room="${room.id}">${sel + 1}</text>` + block(cy + font * 0.5);
         } else {
           s += block(cy);
@@ -524,7 +595,7 @@ class YeediMapCard extends HTMLElement {
         const z = shownZone;
         s += `<text class="zonetxt" x="${X((z.x1 + z.x2) / 2).toFixed(0)}" y="${Y((z.y1 + z.y2) / 2).toFixed(0)}" font-size="${Math.round(font * 1.1)}">${this._zoneArea(z)}</text>`;
       }
-      if (d.dock) {
+      if (d.dock && this._show('dock')) {
         s += `<g transform="translate(${X(d.dock.x)},${Y(d.dock.y)})"><g transform="scale(${(u / 75).toFixed(3)})"><rect x="-190" y="-190" width="380" height="380" rx="90" class="dock"/>
           <path transform="translate(-144,-144) scale(12)" fill="#fff" d="M12 3L2 12h3v8h14v-8h3L12 3z"/></g></g>`;
       }
@@ -532,7 +603,7 @@ class YeediMapCard extends HTMLElement {
       // stops reporting its position once it is charging).
       const docked = st_docked(this) && d.dock;
       const rob = docked ? { ...d.dock, a: (d.robot && d.robot.a) || d.dock.a } : d.robot;
-      if (rob) {
+      if (rob && this._show('robot')) {
         const a = ((rob.a || 0) * Math.PI) / 180;
         const hx = Math.cos(a) * 120, hy = -Math.sin(a) * 120;
         s += `<g class="robotg" style="transform:translate(${X(rob.x).toFixed(0)}px,${Y(rob.y).toFixed(0)}px) scale(${(u / 75).toFixed(3)})">
@@ -547,14 +618,19 @@ class YeediMapCard extends HTMLElement {
 
     // Without outlines, rooms are chosen from a list.
     let list = '';
-    if (!rooms.length && d.rooms.length) {
-      list = `<div class="msg small">${text.no_outline}</div><div class="chips">${d.rooms.map((room) => {
-        const sel = this._selected.indexOf(room.id);
-        return `<button class="chip${sel >= 0 ? ' on' : ''}" data-room="${room.id}" ${moving ? 'disabled' : ''}>${sel >= 0 ? `${sel + 1}. ` : ''}${esc(this._roomName(room))}</button>`;
-      }).join('')}</div>`;
-    }
+    if (!rooms.length && d.rooms.length && this._show('buttons')) list = `<div class="msg small">${text.no_outline}</div>${this._roomChips(moving)}`;
     if (!svg && !list) return `<div class="msg">${text.no_map}</div>`;
     return svg + list;
+  }
+
+  // Rooms as buttons: when the robot sent no outlines, or when the map is hidden.
+  _roomChips(moving) {
+    const rooms = (this._data && this._data.rooms) || [];
+    if (!rooms.length) return '';
+    return `<div class="chips">${rooms.map((room) => {
+      const sel = this._selected.indexOf(room.id);
+      return `<button class="chip${sel >= 0 ? ' on' : ''}" data-room="${room.id}" ${moving ? 'disabled' : ''}>${sel >= 0 ? `${sel + 1}. ` : ''}${esc(this._roomName(room))}</button>`;
+    }).join('')}</div>`;
   }
 
   _controls(st, related, moving) {
@@ -578,7 +654,7 @@ class YeediMapCard extends HTMLElement {
     else main = `<button class="btn main" data-act="clean"${dis}>${icon('mdi:play')}${this._zoneMode ? text.clean_zone : roomsLabel}</button>`;
     const clear = (n || this._zone) && !moving ? `<button class="btn flat" data-act="clear">${text.clear}</button>` : '';
     const hasMap = this._data && this._data.rooms && this._data.rooms.some((r) => r.outline && r.outline.length > 2);
-    const zone = !moving && !paused && hasMap && !n
+    const zone = !moving && !paused && hasMap && !n && this._show('zone') && this._show('map')
       ? `<button class="btn flat${this._zoneMode ? ' on' : ''}" data-act="zone" title="${esc(text.zone_help)}"><ha-icon icon="mdi:selection-drag"></ha-icon>${text.zone}</button>` : '';
     const dock = st.state !== 'docked' ? `<button class="btn flat" data-act="dock"${pending ? ' disabled' : ''}><ha-icon icon="mdi:home-import-outline"></ha-icon>${text.dock}</button>` : '';
 
@@ -603,19 +679,53 @@ class YeediMapCard extends HTMLElement {
       : '<ha-icon icon="mdi:fan"></ha-icon>';
     // Under the row title, "mop only" is too long: show a short word instead.
     const fanShort = (f) => (f === 'mop_only' ? text.mop_only_short : fanLabel(f));
-    const fan = fanList.length
+    const fan = fanList.length && this._show('suction')
       ? this._levelRow(text.fan, mopChip, fanList.filter((f) => f !== 'mop_only'), fanNow, fanShort, 'data-fan') : '';
 
     const wst = related.water ? this._hass.states[related.water] : null;
     const waterLabel = (o) => (this._hass.formatEntityState ? this._hass.formatEntityState(wst, o) : o);
-    const water = wst && wst.attributes.options
-      ? this._levelRow(text.water, '<ha-icon icon="mdi:water-outline"></ha-icon>', wst.attributes.options, wst.state, waterLabel, 'data-water') : '';
+    let water = '';
+    if (!this._show('water')) water = '';
+    else if (wst && wst.attributes.options) {
+      water = this._levelRow(text.water, '<ha-icon icon="mdi:water-outline"></ha-icon>', wst.attributes.options, wst.state, waterLabel, 'data-water');
+    } else if (wst && related.water.startsWith('number.')) {
+      // Recent models (M16 Infinity): a flow from min to max, set with a slider at the robot's own step.
+      const min = Number(wst.attributes.min ?? 0), max = Number(wst.attributes.max ?? 50);
+      const step = Number(wst.attributes.step) > 0 ? Number(wst.attributes.step) : 1, v = Number(wst.state);
+      const val = isNaN(v) ? min : v, pct = max > min ? ((val - min) / (max - min)) * 100 : 0;
+      water = `<div class="row"><span class="lbl">${esc(text.water)}<small class="wv">${isNaN(v) ? '' : esc(String(Math.round(v)))}</small></span>
+        <div class="chips"><div class="gauge slide"><ha-icon icon="mdi:water-outline"></ha-icon>
+        <input type="range" class="wrange" min="${min}" max="${max}" step="${step}" value="${val}" style="--p:${pct}%" aria-label="${esc(text.water)}"></div></div></div>`;
+    }
+
+    // Station: its actions, only while the robot is on it.
+    const stIcons = { station_empty_dustbin: ['mdi:delete-empty-outline', text.st_empty], station_wash_mop: ['mdi:water-sync', text.st_wash], station_dry_mop: ['mdi:weather-windy', text.st_dry] };
+    const station = st.state === 'docked' && related.station.length && this._show('station')
+      ? `<div class="row"><span class="lbl">${esc(text.station)}</span><div class="chips">${related.station.map((b) => `<button class="chip" data-station="${esc(b.entity)}"><ha-icon icon="${stIcons[b.key][0]}"></ha-icon>${esc(stIcons[b.key][1])}</button>`).join('')}</div></div>` : '';
 
     const hint = this._zoneMode && !this._zone ? `<div class="foot">${esc(text.zone_help)}</div>` : '';
-    return `<div class="actions">${main}${clear}${zone}${dock}</div>${hint}${fan}${water}${this._lastClean(related, moving)}`;
+    const buttons = this._show('buttons') ? `<div class="actions">${main}${clear}${zone}${dock}</div>${hint}` : '';
+    return `${buttons}${fan}${water}${station}${this._show('footer') ? this._lastClean(related, moving) : ''}${this._show('history') ? this._history() : ''}`;
   }
 
   // "Last cleaning: 32 min · 18 m² · 2 h ago", from the statistics sensors.
+  // 28/11/2026: the last cleanings recorded by ha-yeedi (date, duration, area, rooms).
+  _history() {
+    const h = (this._data && this._data.history) || [];
+    if (!h.length) return '';
+    const { text } = this._t();
+    const lang = this._hass?.locale?.language || 'en';
+    const day = new Intl.DateTimeFormat(lang, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    const rows = h.slice(0, 3).map((c) => {
+      const bits = [`${c.minutes} min`];
+      if (c.area) bits.push(`${Math.round(c.area * 10) / 10} m²`);
+      const rooms = (c.rooms || []).map((n) => esc(this._roomName({ name: n }))).join(', ');
+      return `<div class="hrow${c.result === 'stopped' ? ' stopped' : ''}"><span class="hd">${esc(day.format(new Date(c.end * 1000)))}</span>`
+        + `<span class="hv">${bits.join(' · ')}${rooms ? ` · ${rooms}` : ''}</span></div>`;
+    }).join('');
+    return `<div class="hist"><div class="ht">${esc(text.history)}</div>${rows}</div>`;
+  }
+
   _lastClean(related, moving) {
     if (moving) return this._progressFoot();
     const { text } = this._t();
@@ -692,6 +802,19 @@ class YeediMapCard extends HTMLElement {
   }
 
   // Zone mode: drag on the map to draw the rectangle to clean.
+  _onWater(ev, done) {
+    const r = ev.target;
+    if (!r || !r.classList || !r.classList.contains('wrange')) return;
+    const min = Number(r.min), max = Number(r.max), v = Number(r.value);
+    r.style.setProperty('--p', `${max > min ? ((v - min) / (max - min)) * 100 : 0}%`);
+    const lbl = r.closest('.row') && r.closest('.row').querySelector('.wv');
+    if (lbl) lbl.textContent = String(v);
+    this._sliding = !done;
+    clearTimeout(this._slideTimer);
+    if (!done) this._slideTimer = setTimeout(() => { this._sliding = false; }, 5000); // finger lost: render again
+    if (done) this._hass.callService('number', 'set_value', { entity_id: this._related().water, value: v });
+  }
+
   _onPointer(ev, phase) {
     if (!this._zoneMode || !this._geo) return;
     const svg = ev.composedPath().find((n) => n.tagName === 'svg' && n.classList && n.classList.contains('plan'));
@@ -763,7 +886,7 @@ class YeediMapCard extends HTMLElement {
 
   _onClick(ev) {
     const path = ev.composedPath();
-    const el = path.find((n) => n.dataset && (n.dataset.room || n.dataset.act || n.dataset.fan || n.dataset.water));
+    const el = path.find((n) => n.dataset && (n.dataset.room || n.dataset.act || n.dataset.fan || n.dataset.water || n.dataset.station));
     if (!el || el.disabled) return;
     const st = this._hass.states[this._config.entity];
     if (el.dataset.room) {
@@ -783,6 +906,10 @@ class YeediMapCard extends HTMLElement {
     else if (el.dataset.water) {
       this._hass.callService('select', 'select_option', { entity_id: this._related().water, option: el.dataset.water });
     }
+
+    else if (el.dataset.station) {
+      this._hass.callService('button', 'press', { entity_id: el.dataset.station });
+    }
   }
 }
 
@@ -800,11 +927,14 @@ const STYLE = `
   .title { font-size: 16px; font-weight: 500; color: var(--primary-text-color); }
   .status { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--secondary-text-color); white-space: nowrap; }
   .status .bat { display: inline-block; vertical-align: middle; overflow: visible; }
-  .status .bat .shell { fill: none; stroke: var(--secondary-text-color); stroke-opacity: 0.6; }
+  .tanks { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 14px; padding: 0 16px 6px; font-size: 13px; }
+  .tanks .tank { display: inline-flex; align-items: center; gap: 4px; color: var(--warning-color, #ffa600); }
+  .tanks .tank ha-icon { --mdc-icon-size: 16px; }
+  .status .bat .shell { fill: none; stroke: var(--secondary-text-color); stroke-opacity: 0.7; stroke-width: 1.5; }
   .status .bat .tip { fill: var(--secondary-text-color); fill-opacity: 0.6; }
   .status .bat .fill { fill: var(--bat-color); opacity: 0.9; }
-  .status .bat text { font: 700 9.5px/1 var(--paper-font-body1_-_font-family, sans-serif); text-anchor: middle;
-    fill: var(--primary-text-color); paint-order: stroke; stroke: var(--ha-card-background, var(--card-background-color, #fff)); stroke-width: 1.6px; stroke-linejoin: round; }
+  .status .batt { display: inline-flex; align-items: center; gap: 4px; }
+  .status .pct { font-weight: 500; color: var(--primary-text-color); font-variant-numeric: tabular-nums; }
   .status .bat .bolt { fill: var(--primary-text-color); paint-order: stroke; stroke: var(--ha-card-background, var(--card-background-color, #fff)); stroke-width: 1.5px; stroke-linejoin: round; }
   .status .bat.ok { --bat-color: var(--success-color, #43a047); }
   .status .bat.charging { --bat-color: var(--primary-color); }
@@ -819,6 +949,7 @@ const STYLE = `
   .has-sel .room:not(.sel) { fill-opacity: .12; }
   .selring { fill: none; stroke: var(--primary-color); stroke-width: 55; stroke-linejoin: round; pointer-events: none; }
   .badge { fill: var(--primary-color); stroke: var(--card-background-color, #fff); stroke-width: 25; }
+  .badge.job { fill: var(--secondary-text-color); opacity: .75; }
   .zonetxt { fill: var(--primary-color); font-weight: 600; text-anchor: middle; dominant-baseline: central; pointer-events: none; paint-order: stroke; stroke: var(--card-background-color, #fff); stroke-width: 60; stroke-linejoin: round; }
   .badgetxt { fill: #fff; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
   .name { text-anchor: middle; dominant-baseline: middle; fill: var(--primary-text-color); font-weight: 500;
@@ -881,22 +1012,54 @@ const STYLE = `
   .seg:last-of-type { border-radius: 3px 6px 6px 3px; }
   .seg.fill { background: color-mix(in srgb, var(--primary-color) 55%, transparent); }
   .seg.on { background: var(--primary-color); }
+  .gauge.slide { padding-right: 12px; }
+  .nomap { padding: 2px 16px 4px; }
+  .hist { padding: 4px 16px 12px; font-size: 12px; color: var(--secondary-text-color); }
+  .ht { font-weight: 500; color: var(--primary-text-color); margin-bottom: 4px; }
+  .hrow { display: flex; gap: 8px; padding: 2px 0; min-width: 0; }
+  .hrow .hd { flex: none; }
+  .hrow .hv { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hrow.stopped { opacity: .7; }
+  .wrange { -webkit-appearance: none; appearance: none; flex: 1 1 auto; min-width: 0; height: 12px; margin: 0; border-radius: 6px; cursor: pointer; background:
+      linear-gradient(var(--primary-color), var(--primary-color)) 0 / var(--p, 0%) 100% no-repeat,
+      color-mix(in srgb, var(--primary-text-color) 12%, transparent); }
+  .wrange::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%; background: var(--primary-color); border: 2px solid var(--card-background-color, #fff); box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+  .wrange::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--primary-color); border: 2px solid var(--card-background-color, #fff); }
+  .wrange:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 3px; }
 `;
 
 
 // ------------------------------------------------------------------ editor
 
 const EDITOR_TEXT = {
-  en: { title: 'Title', controls: 'Buttons and settings under the map', rooms: 'Rename rooms on this card only (optional)',
+  en: { title: "Title", show: "What the card shows",
+    parts: {"history": "Recent cleanings (off by default)", "name": "Name", "status": "State", "battery": "Battery", "battery_percent": "Battery percentage", "tanks": "Station water tank alerts", "map": "Map", "room_names": "Room names on the map", "restrictions": "No-mop zones and virtual walls", "dock": "Dock on the map", "robot": "Robot on the map", "trace": "Cleaning trace", "buttons": "Clean, pause and dock buttons", "zone": "Zone button", "suction": "Suction", "water": "Water", "station": "Station buttons", "footer": "Last cleaning / progress"},
+    rooms: 'Rename rooms on this card only (optional)',
     rooms_help: 'Normally leave these empty: the card shows the Home Assistant area each room is associated with (vacuum entity settings → Clean rooms), or else the name from the robot. Type a name here only to override it on this card.', waiting: 'Waiting for the robot’s rooms…' },
-  fr: { title: 'Titre', controls: 'Boutons et réglages sous le plan', rooms: 'Renommer les pièces sur cette carte seulement (facultatif)',
+  fr: { title: "Titre", show: "Ce que la carte affiche",
+    parts: {"history": "Derniers nettoyages (masqué par défaut)", "name": "Nom", "status": "État", "battery": "Batterie", "battery_percent": "Pourcentage de la batterie", "tanks": "Alertes des réservoirs de la station", "map": "Plan", "room_names": "Noms des pièces sur le plan", "restrictions": "Zones sans serpillière et murs virtuels", "dock": "Base sur le plan", "robot": "Robot sur le plan", "trace": "Trace du nettoyage", "buttons": "Boutons Nettoyer, Pause et Base", "zone": "Bouton Zone", "suction": "Aspiration", "water": "Eau", "station": "Boutons de la station", "footer": "Dernier nettoyage / progression"},
+    rooms: 'Renommer les pièces sur cette carte seulement (facultatif)',
     rooms_help: 'À laisser vide en général : la carte affiche la pièce Home Assistant associée (paramètres de l’entité aspirateur → Nettoyer des pièces), sinon le nom donné par le robot. Ne saisir un nom ici que pour le remplacer sur cette carte.', waiting: 'En attente des pièces du robot…' },
-  de: { title: 'Titel', controls: 'Tasten und Einstellungen unter der Karte', rooms: 'Räume nur auf dieser Karte umbenennen (optional)',
+  de: { title: "Titel", show: "Was die Karte zeigt",
+    parts: {"history": "Letzte Reinigungen (standardmäßig aus)", "name": "Name", "status": "Zustand", "battery": "Akku", "battery_percent": "Akkustand in Prozent", "tanks": "Wassertank-Hinweise der Station", "map": "Karte", "room_names": "Raumnamen auf der Karte", "restrictions": "No-Mop-Zonen und virtuelle Wände", "dock": "Station auf der Karte", "robot": "Roboter auf der Karte", "trace": "Reinigungsspur", "buttons": "Tasten Reinigen, Pause und Station", "zone": "Taste Zone", "suction": "Saugkraft", "water": "Wasser", "station": "Tasten der Station", "footer": "Letzte Reinigung / Fortschritt"},
+    rooms: 'Räume nur auf dieser Karte umbenennen (optional)',
     rooms_help: 'Normalerweise leer lassen: die Karte zeigt den zugeordneten Home-Assistant-Bereich (Einstellungen der Staubsauger-Entität → Räume reinigen), sonst den Namen vom Roboter. Nur ausfüllen, um ihn auf dieser Karte zu ersetzen.', waiting: 'Warte auf die Räume des Roboters…' },
-  es: { title: 'Título', controls: 'Botones y ajustes bajo el mapa', rooms: 'Renombrar habitaciones solo en esta tarjeta (opcional)',
+  es: { title: "Título", show: "Lo que muestra la tarjeta",
+    parts: {"history": "Últimas limpiezas (oculto por defecto)", "name": "Nombre", "status": "Estado", "battery": "Batería", "battery_percent": "Porcentaje de la batería", "tanks": "Avisos de los depósitos de la estación", "map": "Mapa", "room_names": "Nombres de las habitaciones en el mapa", "restrictions": "Zonas sin fregado y paredes virtuales", "dock": "Base en el mapa", "robot": "Robot en el mapa", "trace": "Rastro de la limpieza", "buttons": "Botones Limpiar, Pausa y Base", "zone": "Botón Zona", "suction": "Succión", "water": "Agua", "station": "Botones de la estación", "footer": "Última limpieza / progreso"},
+    rooms: 'Renombrar habitaciones solo en esta tarjeta (opcional)',
     rooms_help: 'Normalmente déjalo vacío: la tarjeta muestra el área de Home Assistant asociada (ajustes de la entidad aspiradora → Limpiar habitaciones), o si no el nombre del robot. Escribe un nombre solo para sustituirlo en esta tarjeta.', waiting: 'Esperando las habitaciones del robot…' },
-  it: { title: 'Titolo', controls: 'Pulsanti e impostazioni sotto la mappa', rooms: 'Rinomina le stanze solo su questa scheda (facoltativo)',
+  it: { title: "Titolo", show: "Cosa mostra la scheda",
+    parts: {"history": "Ultime pulizie (nascosto per impostazione predefinita)", "name": "Nome", "status": "Stato", "battery": "Batteria", "battery_percent": "Percentuale della batteria", "tanks": "Avvisi dei serbatoi della stazione", "map": "Mappa", "room_names": "Nomi delle stanze sulla mappa", "restrictions": "Zone senza lavaggio e muri virtuali", "dock": "Base sulla mappa", "robot": "Robot sulla mappa", "trace": "Traccia della pulizia", "buttons": "Pulsanti Pulisci, Pausa e Base", "zone": "Pulsante Zona", "suction": "Aspirazione", "water": "Acqua", "station": "Pulsanti della stazione", "footer": "Ultima pulizia / avanzamento"},
+    rooms: 'Rinomina le stanze solo su questa scheda (facoltativo)',
     rooms_help: 'Di solito lascia vuoto: la scheda mostra l’area di Home Assistant associata (impostazioni dell’entità aspirapolvere → Pulisci stanze), altrimenti il nome dato dal robot. Scrivi un nome solo per sostituirlo su questa scheda.', waiting: 'In attesa delle stanze del robot…' },
+  nl: { title: "Titel", show: "Wat de kaart toont",
+    parts: {"history": "Recente schoonmaakbeurten (standaard uit)", "name": "Naam", "status": "Status", "battery": "Batterij", "battery_percent": "Batterijpercentage", "tanks": "Meldingen watertanks van het station", "map": "Kaart", "room_names": "Kamernamen op de kaart", "restrictions": "Dweilvrije zones en virtuele muren", "dock": "Station op de kaart", "robot": "Robot op de kaart", "trace": "Schoonmaakspoor", "buttons": "Knoppen Schoonmaken, Pauze en Station", "zone": "Knop Zone", "suction": "Zuigkracht", "water": "Water", "station": "Knoppen van het station", "footer": "Laatste schoonmaakbeurt / voortgang"},
+    rooms: 'Kamers alleen op deze kaart hernoemen (optioneel)',
+    rooms_help: 'Meestal leeg laten: de kaart toont het Home Assistant-gebied dat aan elke kamer gekoppeld is (instellingen van de stofzuigerentiteit → Kamers schoonmaken), of anders de naam van de robot. Vul hier alleen een naam in om die op deze kaart te vervangen.', waiting: 'Wachten op de kamers van de robot…' },
+  pl: { title: "Tytuł", show: "Co pokazuje karta",
+    parts: {"history": "Ostatnie sprzątania (domyślnie ukryte)", "name": "Nazwa", "status": "Stan", "battery": "Bateria", "battery_percent": "Procent baterii", "tanks": "Alerty zbiorników wody stacji", "map": "Mapa", "room_names": "Nazwy pomieszczeń na mapie", "restrictions": "Strefy bez mopowania i wirtualne ściany", "dock": "Stacja na mapie", "robot": "Robot na mapie", "trace": "Ślad sprzątania", "buttons": "Przyciski Sprzątaj, Pauza i Stacja", "zone": "Przycisk Strefa", "suction": "Ssanie", "water": "Woda", "station": "Przyciski stacji", "footer": "Ostatnie sprzątanie / postęp"},
+    rooms: 'Zmień nazwy pomieszczeń tylko na tej karcie (opcjonalnie)',
+    rooms_help: 'Zwykle zostaw puste: karta pokazuje obszar Home Assistant powiązany z każdym pomieszczeniem (ustawienia encji odkurzacza → Sprzątanie pomieszczeń), a w przeciwnym razie nazwę z robota. Wpisz nazwę tutaj tylko, aby ją zastąpić na tej karcie.', waiting: 'Oczekiwanie na pomieszczenia robota…' },
 };
 
 class YeediMapCardEditor extends HTMLElement {
@@ -937,6 +1100,13 @@ class YeediMapCardEditor extends HTMLElement {
 
   _changed(patch) {
     const config = { ...this._config, ...patch };
+    if (patch.show) {
+      // Only the hidden parts are written; "controls" is replaced by them.
+      const hidden = Object.fromEntries(Object.entries(patch.show)
+        .filter(([k, v]) => (OFF_KEYS.includes(k) ? v === true : v === false)));
+      delete config.controls;
+      if (Object.keys(hidden).length) config.show = hidden; else delete config.show;
+    }
     for (const k of Object.keys(config)) if (config[k] === '' || config[k] === undefined) delete config[k];
     if (config.room_names && !Object.keys(config.room_names).length) delete config.room_names;
     this._config = config;
@@ -969,14 +1139,17 @@ class YeediMapCardEditor extends HTMLElement {
       this._list = this.querySelector('.roomlist');
     }
     this._form.hass = this._hass;
-    this._form.data = { entity: this._config.entity || '', title: this._config.title || '', controls: this._config.controls !== false };
+    const keys = [...SHOW_KEYS, ...CONTROL_KEYS, ...OFF_KEYS];
+    this._form.data = { entity: this._config.entity || '', title: this._config.title || '',
+      show: Object.fromEntries(keys.map((k) => [k, showPart(this._config, k)])) };
     this._form.schema = [
       { name: 'entity', required: true, selector: { entity: { domain: 'vacuum', integration: 'yeedi' } } },
       { name: 'title', selector: { text: {} } },
-      { name: 'controls', selector: { boolean: {} } },
+      { name: 'show', type: 'expandable', title: text.show, icon: 'mdi:eye-outline',
+        schema: keys.map((k) => ({ name: k, selector: { boolean: {} } })) },
     ];
-    this._form.computeLabel = (sch) => ({ entity: this._hass.localize('ui.panel.lovelace.editor.card.generic.entity') || 'Entity',
-      title: text.title, controls: text.controls }[sch.name] || sch.name);
+    this._form.computeLabel = (sch) => (sch.name === 'entity' ? this._hass.localize('ui.panel.lovelace.editor.card.generic.entity') || 'Entity'
+      : sch.name === 'title' ? text.title : text.parts[sch.name] || sch.name);
     this.querySelector('h4').textContent = text.rooms;
     this.querySelector('.help').textContent = text.rooms_help;
 

@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.2.14
+
+### yeedi M12 Pro+ (class 6801mm), by @dpackham (#6)
+- **Known model**, no longer in experimental mode: M16 Infinity base (DEEBOT T90 Omni sheet), `clean_V2` first with `clean` as the fallback. Checked on a real robot, firmware 1.70.0, omni station: every query of the sheet is answered, `getCleanInfo` is "rcp not support" and `getCleanInfo_V2` works.
+- **Consumables now work.** The robot refused the whole `getLifeSpan` list (code 20004, "call ManipulateFavoriteMap service error") because of three components it does not have (`dustBucket`, `dustContainerFilter`, `heavyDutyCleaningSolution`), so main brush, filter and side brush stayed unknown. Its sheet now asks for the nine it answers.
+
+### Consumables
+- **Lifespan fallback:** when a robot refuses a list of components, each one is asked alone, so the ones it knows still report. Used by the M16 Infinity, the M12 Pro+ and experimental mode.
+- **Dust bag and mop pad** lifespan sensors and reset buttons, on the robots whose sheet has them (M16 Infinity, M12 Pro+ and experimental mode).
+
+### Mop-washing stations (M16 Infinity, M12 Pro+)
+- **"Wash the mop" and "Dry the mop" buttons.** The station is built in, so these buttons and "Empty the dustbin" are created without the station option.
+- **"Clean water tank empty" and "Dirty water tank full"** problem sensors. The station measures no water level, it only reports these as errors (codes 301/322 and 302/305/318/323): the sensors turn on with them and off when the robot reports no error. Suggested by @majorbig4 (#2).
+
+### New entities
+- **Problem** sensor: what is wrong with the robot, in words (stuck, brush tangled, dustbin full, dock not found, clean water tank empty…), translated, with the robot code as an attribute. Handy for notifications. The error code sensor stays.
+- **Last cleaning** sensor, recorded by ha-yeedi: end time, duration, area, rooms in the order they were cleaned, finished on the dock or stopped; the last 10 cleanings in the `history` attribute.
+- **Active map** select, for robots that keep one map per floor (multiple maps switched on). Not tried on a robot yet: please report.
+- The other settings deebot-client knows, created only for the robots that declare them: child lock, obstacle avoidance (TrueDetect), voice assistant, edge cleaning, edge spin, lift and map border warnings, safe protection, cleaning preference, multiple maps (switches); cleaning mode (select); passes per cleaning and mop wash interval (numbers). On the M16 Infinity: child lock, TrueDetect, voice assistant, cleaning mode, passes and mop wash interval.
+
+### Map card
+- **Choose what it shows.** Every part can be hidden, from the card editor ("What the card shows") or with `show:` in YAML: name, state, battery, battery percentage, water alerts, map, room names, no-mop zones and walls, dock, robot, trace, buttons, zone, suction, water, station, last cleaning line and recent cleanings. Without the map, the rooms show as buttons. `controls: false` still works.
+- **Order of the rooms during a cleaning**: the planned rooms are numbered on the map, the current one in colour.
+- **Recent cleanings** (optional, `show: {history: true}` or in the editor): the last 3 cleanings under the controls.
+- **A "Station" row**, shown only while the robot is docked and only with the actions its station has: empty on auto-empty stations, plus wash and dry on mop-washing stations.
+- **Water tank alerts**: an empty clean water tank or a full dirty water tank shows under the robot state, in orange, only while it lasts.
+- **Battery easier to read**: the percentage is now written next to a small battery icon instead of inside it. `show: {battery_percent: false}` keeps only the icon (the percentage stays in its tooltip).
+- **The water flow of the M16 Infinity is a slider** from 0 to 50, at the robot's own step (1). The value follows the finger and is sent when you let go. It was missing.
+
+### Fixes
+- **A docked robot no longer shows as in error** after a cleaning that ended on an alert with no error code: the robot keeps reporting the alert while it charges, and Home Assistant showed "Error" although it was on its dock. After a restart, the robot is asked again where it is. A real error, with a code, still shows.
+
+### Other
+- **Dutch and Polish**: the integration and the map card are now also in Dutch and Polish.
+- **"Clear the map" button renamed "Clear the map (also in the yeedi app!)"**: it deletes the map on the robot, not only in Home Assistant. Reported by @kevingufler (#5).
+- README: clearer start (pictures, quick start), all yeedi robots listed by release date, the yeedi 2 hybrid is tested by a user (#5), zones are in metres with up to 3 decimals (millimetres).
+- **Device model from the model table**: the cloud names some robots just "yeedi", so the device page now shows the model name ha-yeedi knows ("yeedi M12 Pro+"), and the cloud name only for an unknown class.
+- Map card tests run on GitHub for five robots (vac max, vac station, M16 Infinity, M12 Pro+, yeedi 2 hybrid).
+- A test of the mop only mode no longer fails on a machine up for more than ~3 hours.
+
 ## 0.2.13
 
 ### yeedi M16 Infinity (class `4e64gs`)
