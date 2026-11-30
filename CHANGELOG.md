@@ -21,12 +21,16 @@
 - The other settings deebot-client knows, created only for the robots that declare them: child lock, obstacle avoidance (TrueDetect), voice assistant, edge cleaning, edge spin, lift and map border warnings, safe protection, cleaning preference, multiple maps (switches); cleaning mode (select); passes per cleaning and mop wash interval (numbers). On the M16 Infinity: child lock, TrueDetect, voice assistant, cleaning mode, passes and mop wash interval.
 
 ### Map card
-- **Choose what it shows.** Every part can be hidden, from the card editor ("What the card shows") or with `show:` in YAML: name, state, battery, water alerts, map, room names, no-mop zones and walls, dock, robot, trace, buttons, zone, suction, water, station, last cleaning line and recent cleanings. Without the map, the rooms show as buttons. `controls: false` still works.
+- **Choose what it shows.** Every part can be hidden, from the card editor ("What the card shows") or with `show:` in YAML: name, state, battery, battery percentage, water alerts, map, room names, no-mop zones and walls, dock, robot, trace, buttons, zone, suction, water, station, last cleaning line and recent cleanings. Without the map, the rooms show as buttons. `controls: false` still works.
 - **Order of the rooms during a cleaning**: the planned rooms are numbered on the map, the current one in colour.
 - **Recent cleanings** (optional, `show: {history: true}` or in the editor): the last 3 cleanings under the controls.
 - **A "Station" row**, shown only while the robot is docked and only with the actions its station has: empty on auto-empty stations, plus wash and dry on mop-washing stations.
 - **Water tank alerts**: an empty clean water tank or a full dirty water tank shows under the robot state, in orange, only while it lasts.
+- **Battery easier to read**: the percentage is now written next to a small battery icon instead of inside it. `show: {battery_percent: false}` keeps only the icon (the percentage stays in its tooltip).
 - **The water flow of the M16 Infinity is a slider** from 0 to 50, at the robot's own step (1). The value follows the finger and is sent when you let go. It was missing.
+
+### Fixes
+- **A docked robot no longer shows as in error** after a cleaning that ended on an alert with no error code: the robot keeps reporting the alert while it charges, and Home Assistant showed "Error" (and "stuck" on dashboards) although it was on its dock. After a restart, the robot is asked again where it is. A real error, with a code, still shows.
 
 ### Other
 - **Dutch and Polish**: the integration and the map card are now also in Dutch and Polish.
