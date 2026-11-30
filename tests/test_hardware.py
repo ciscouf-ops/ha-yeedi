@@ -50,3 +50,16 @@ def test_m16_infinity_uses_the_t90_omni_sheet() -> None:
     assert m16.capabilities.station is not None
     assert m16.capabilities.water is not None
     assert model_name("4e64gs") == "yeedi M16 Infinity"
+
+
+def test_vac_2_pro_cleans_with_clean_v2_first() -> None:
+    """Issue #9: the vac 2 pro answered "ok" to ``clean`` and stayed on its dock."""
+    from deebot_client.commands.json.clean import CleanAction, CleanMode
+
+    register_yeedi_models()
+    vac2 = dc_hardware._DEVICES["aaxesz"].capabilities.clean.action  # noqa: SLF001
+    assert vac2.command(CleanAction.START).NAME == "clean_V2"
+    assert vac2.area(CleanMode.SPOT_AREA, [8], 1).NAME == "clean_V2"
+    # The vac max keeps clean first.
+    vac_max = dc_hardware._DEVICES["04z443"].capabilities.clean.action  # noqa: SLF001
+    assert vac_max.command(CleanAction.START).NAME == "clean"

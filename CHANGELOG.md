@@ -7,6 +7,7 @@
 
 ### Robots
 - **yeedi vac 2 pro** (`aaxesz`): map and room outlines checked by a user (#8).
+- **yeedi vac 2 pro: cleaning sent with `clean_V2` first** (`clean` if the robot does not know it). It answered "ok" to `clean`, for a full and a room cleaning, and stayed on its dock (#9). To be confirmed on the robot.
 
 ## 0.2.14
 

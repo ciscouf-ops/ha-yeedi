@@ -149,9 +149,13 @@ def _station(*, act_start: bool = False) -> CapabilityStation:
 
 
 def yeedi_950_capabilities(
-    *, station: bool = True, act_start: bool = False
+    *, station: bool = True, act_start: bool = False, clean_v2_first: bool = False
 ) -> StaticDeviceInfo:
-    """Return the capabilities of a Yeedi 950-type robot."""
+    """Return the capabilities of a Yeedi 950-type robot.
+
+    With ``clean_v2_first`` cleaning is sent with ``clean_V2`` first, then ``clean`` if
+    the robot does not know it: some robots answer "ok" to ``clean`` and do nothing.
+    """
     return StaticDeviceInfo(
         DataType.JSON,
         Capabilities(
@@ -162,8 +166,13 @@ def yeedi_950_capabilities(
             battery=CapabilityEvent(BatteryEvent, [GetBattery()]),
             charge=CapabilityExecute(Charge),
             clean=CapabilityClean(
-                # clean, or clean_V2 on a robot that only knows the latter.
+                # clean, or clean_V2 on a robot that only knows the latter
+                # (clean_V2 first on the robots of _CLEAN_V2_FIRST).
                 action=CapabilityCleanAction(
+                    command=CleanV2OrClean, area=CleanAreaV2OrCleanArea
+                )
+                if clean_v2_first
+                else CapabilityCleanAction(
                     command=CleanOrCleanV2, area=CleanAreaOrCleanAreaV2
                 ),
                 continuous=CapabilitySetEnable(
@@ -266,6 +275,10 @@ def yeedi_950_capabilities(
 # Stations emptied with ``setAutoEmpty act:start`` instead of ``stationAction``
 # (checked on a real yeedi vac station, firmware 1.2.9).
 _EMPTY_WITH_ACT = {"mnx7f4"}
+# Robots that answer "ok" to ``clean`` but do not move: cleaning goes with ``clean_V2``
+# first. The yeedi vac 2 pro (firmware 1.7.8, issue #9) answered code 0 to ``clean``
+# for a full and a room cleaning and stayed on its dock.
+_CLEAN_V2_FIRST = {"aaxesz"}
 # Recent models built on an Ecovacs DEEBOT: they reuse its deebot-client sheet instead of
 # the 950-type one. The M16 Infinity has the hardware of the DEEBOT T90 Omni (OZMO Roller
 # 3.0 mop, TruEdge 3.0, omni station with hot-water washing and hot-air drying); its
@@ -388,7 +401,9 @@ def register_yeedi_models() -> None:
                 _BASED_ON[model]()
                 if model in _BASED_ON
                 else yeedi_950_capabilities(
-                    station=dock == "empty", act_start=model in _EMPTY_WITH_ACT
+                    station=dock == "empty",
+                    act_start=model in _EMPTY_WITH_ACT,
+                    clean_v2_first=model in _CLEAN_V2_FIRST,
                 )
             )
         hardware._NOT_FOUND.discard(model)  # noqa: SLF001
