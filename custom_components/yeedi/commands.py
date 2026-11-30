@@ -266,6 +266,25 @@ class CleanAreaV2OrCleanArea(_WithFallback, CleanAreaV2):
         return CleanArea(*self._area_args)
 
 
+class RoomsFreeCleanV2OrCleanArea(CleanAreaV2OrCleanArea):
+    """Room cleaning as ``clean_V2`` ``freeClean``, or with ``clean``.
+
+    The yeedi vac 2 pro (issue #9) accepts ``clean_V2`` with ``spotArea`` and cleans the
+    whole house. Recent robots take the rooms as ``freeClean`` with one ``1,<room id>``
+    pair per room, joined with ``;`` and cleaned in that order, as the app sends them
+    (DeebotUniverse/client.py#1965). The number of passes follows the robot setting.
+    """
+
+    def _get_args(self, action: CleanAction) -> dict[str, Any]:
+        args = super()._get_args(action)
+        content = args.get("content", {})
+        if content.get("type") == "spotArea":
+            rooms = [r for r in str(content.get("value", "")).split(",") if r]
+            content["type"] = "freeClean"
+            content["value"] = ";".join(f"1,{room}" for room in rooms)
+        return args
+
+
 
 class GetLifeSpanOrEach(GetLifeSpan):
     """``getLifeSpan`` for several components, or one request per component.
