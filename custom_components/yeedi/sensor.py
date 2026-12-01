@@ -282,8 +282,8 @@ class YeediSensor(YeediDescriptionEntity[CapabilityEvent], RestoreSensor):
                 # The robot also sends the stats of its last cleaning again when it
                 # reconnects: same values, so not a new cleaning, and its end time
                 # must not move to now.
-                attrs = self._attr_extra_state_attributes or {}
                 session = [event.area, event.time] if stats else None
+                attrs = (getattr(self, "_attr_extra_state_attributes", None) or {}) if stats else {}
                 if stats and attrs.get(ATTR_END):
                     known = attrs.get(ATTR_SESSION)
                     if session == known or (known is None and value == self._attr_native_value):
