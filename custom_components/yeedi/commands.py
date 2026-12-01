@@ -332,6 +332,40 @@ class RoomsFreeCleanV2OrCleanArea(CleanAreaV2OrCleanArea):
         return args
 
 
+class PlanSpotAreaV2(CleanAreaV2OrCleanArea):
+    """Room cleaning as ``clean_V2`` ``spotArea`` with the full payload of the app.
+
+    The yeedi vac 2 pro (issue #9) cleans the whole house when it gets
+    ``{"type": "spotArea", "value": "6"}`` alone, as deebot-client sends it, refuses
+    ``freeClean`` ("unknow type") and ignores ``clean``. ecovacs-deebot.js, which also
+    drives yeedi robots, sends ``count``, ``donotClean``, ``mode`` and
+    ``router: "plan"`` with it. If the robot refuses this too, ``freeClean`` is tried,
+    then ``clean``.
+    """
+
+    def __init__(
+        self, mode: CleanMode, area: list[int | float], cleanings: int = 1
+    ) -> None:
+        self._cleanings = cleanings  # read by _get_args, during super().__init__
+        super().__init__(mode, area, cleanings)
+
+    def _get_args(self, action: CleanAction) -> dict[str, Any]:
+        args = super()._get_args(action)
+        content = args.get("content", {})
+        if content.get("type") == "spotArea":
+            content.setdefault("count", self._cleanings)
+            content.setdefault("donotClean", "")
+            args.setdefault("mode", "")
+            args.setdefault("router", "plan")
+        return args
+
+    def _fallback(self) -> Command:
+        mode = self._area_args[0]
+        if getattr(mode, "value", mode) == "spotArea":
+            return RoomsFreeCleanV2OrCleanArea(*self._area_args)
+        return super()._fallback()
+
+
 class SpotAreaOrFreeCleanV2(CleanAreaV2OrCleanArea):
     """Room cleaning as ``clean_V2`` ``spotArea``, then ``freeClean``, then ``clean``.
 

@@ -117,7 +117,7 @@ from .commands import (
     GetLifeSpanOrEach,
     GetMapInfoV2,
     GetMapTraceOrInfo,
-    RoomsFreeCleanV2OrCleanArea,
+    PlanSpotAreaV2,
     SpotAreaOrFreeCleanV2,
     OnYeediMapInfoV2,
     StationActionOrEmptyDustbin,
@@ -170,7 +170,7 @@ def yeedi_950_capabilities(
                 # clean, or clean_V2 on a robot that only knows the latter
                 # (clean_V2 first on the robots of _CLEAN_V2_FIRST).
                 action=CapabilityCleanAction(
-                    command=CleanV2OrClean, area=RoomsFreeCleanV2OrCleanArea
+                    command=CleanV2OrClean, area=PlanSpotAreaV2
                 )
                 if clean_v2_first
                 else CapabilityCleanAction(

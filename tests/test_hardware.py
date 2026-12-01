@@ -1,5 +1,7 @@
 """Model table sanity checks."""
 
+from unittest.mock import MagicMock
+
 from deebot_client import hardware as dc_hardware
 
 from deebot_client.commands import StationAction
@@ -60,9 +62,18 @@ def test_vac_2_pro_cleans_with_clean_v2_first() -> None:
     vac2 = dc_hardware._DEVICES["aaxesz"].capabilities.clean.action  # noqa: SLF001
     assert vac2.command(CleanAction.START).NAME == "clean_V2"
     assert vac2.area(CleanMode.SPOT_AREA, [8], 1).NAME == "clean_V2"
-    # Rooms as freeClean "1,<room>" pairs (spotArea cleaned the whole house).
-    args = vac2.area(CleanMode.SPOT_AREA, [8, 3], 1)._args  # noqa: SLF001
-    assert args["content"] == {"type": "freeClean", "value": "1,8;1,3"}
+    # Rooms as spotArea with the full payload of the app: spotArea alone cleaned the
+    # whole house, freeClean was refused ("unknow type") and clean was ignored.
+    area = vac2.area(CleanMode.SPOT_AREA, [8, 3], 1)
+    assert area._args == {  # noqa: SLF001
+        "act": "start",
+        "content": {"type": "spotArea", "value": "8,3", "count": 1, "donotClean": ""},
+        "mode": "",
+        "router": "plan",
+    }
+    refused = {"ret": "ok", "resp": {"body": {"code": 20003, "msg": "unknow type"}}}
+    (fallback,) = area._handle_response(MagicMock(), refused).requested_commands  # noqa: SLF001
+    assert fallback._args["content"] == {"type": "freeClean", "value": "1,8;1,3"}  # noqa: SLF001
     for class_ in ("9t30w8", "6r6dbt"):  # vac 2 and cube: same order
         action = dc_hardware._DEVICES[class_].capabilities.clean.action  # noqa: SLF001
         assert action.command(CleanAction.START).NAME == "clean_V2"
