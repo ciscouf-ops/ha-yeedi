@@ -44,6 +44,7 @@ from .map_data import YeediMapData
 
 # Attribute holding when the last real cleaning ended (stats sensors).
 ATTR_END = "end"
+ATTR_SESSION = "session"  # [m2, s] of the cleaning, to spot it sent again
 # Below this, with no area, the stats are an empty session, not a cleaning.
 MIN_CLEANING_SECONDS = 60
 
@@ -263,7 +264,10 @@ class YeediSensor(YeediDescriptionEntity[CapabilityEvent], RestoreSensor):
                 and old.attributes.get(ATTR_END)
             ):
                 self._attr_native_value = last.native_value
-                self._attr_extra_state_attributes = {ATTR_END: old.attributes[ATTR_END]}
+                self._attr_extra_state_attributes = {
+                    ATTR_END: old.attributes[ATTR_END],
+                    ATTR_SESSION: old.attributes.get(ATTR_SESSION),
+                }
 
         async def on_event(event: Event) -> None:
             if (
@@ -275,13 +279,25 @@ class YeediSensor(YeediDescriptionEntity[CapabilityEvent], RestoreSensor):
                 return
             value = self.entity_description.value_fn(event)
             if value is not None:
+                # The robot also sends the stats of its last cleaning again when it
+                # reconnects: same values, so not a new cleaning, and its end time
+                # must not move to now.
+                attrs = self._attr_extra_state_attributes or {}
+                session = [event.area, event.time] if stats else None
+                if stats and attrs.get(ATTR_END):
+                    known = attrs.get(ATTR_SESSION)
+                    if session == known or (known is None and value == self._attr_native_value):
+                        return
                 self._attr_native_value = value
                 if isinstance(event, ErrorEvent):
                     self._attr_extra_state_attributes = {"description": event.description}
                     if self.entity_description.key == "problem":
                         self._attr_extra_state_attributes["code"] = event.code
                 if stats:
-                    self._attr_extra_state_attributes = {ATTR_END: dt_util.utcnow().isoformat()}
+                    self._attr_extra_state_attributes = {
+                        ATTR_END: dt_util.utcnow().isoformat(),
+                        ATTR_SESSION: session,
+                    }
                 self.async_write_ha_state()
 
         self._subscribe(self._capability.event, on_event)
