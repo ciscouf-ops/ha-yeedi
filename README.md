@@ -75,6 +75,20 @@ If yeedi does not show up in the search (an older HACS, for example), add it as 
 
 Download `yeedi.zip` from the [latest release](https://github.com/ciscouf-ops/ha-yeedi/releases/latest), unzip it into `config/custom_components/yeedi/` and restart Home Assistant.
 
+### Self-hosted server (Bumper)
+
+The robot can talk to a local [Bumper](https://github.com/MVladislav/bumper) server instead of the yeedi cloud: yeedi robots use the same Ecovacs servers (`ecouser.net`), so Bumper works for them as for a DEEBOT. Set up Bumper and its DNS entries as its documentation describes, then add the integration and fill in the two optional addresses:
+
+| Field | Example |
+|---|---|
+| Self-hosted REST address | `http://192.168.1.10:8007` |
+| Self-hosted MQTT address | `mqtts://192.168.1.10:8883` |
+| Verify the MQTT server certificate | off (Bumper signs its certificate with its own authority) |
+
+Bumper accepts any e-mail and any password of six or more characters. Leave both addresses empty for the yeedi cloud. The option names are the same as in Home Assistant's Ecovacs integration.
+
+Tested with a yeedi vac max (`04z443`, firmware 1.2.9). That robot needed Bumper with RSA certificates (`CERT_KEY_TYPE=rsa`), and it sends its MQTT to `mq-ww.ecouser.net` on port **443**, where Bumper serves HTTPS: point that name at a second address whose port 443 is forwarded to Bumper's port 8883.
+
 ## Room and zone cleaning
 
 The simplest way in an automation is the `yeedi.clean_rooms` action, which accepts room numbers or the names shown on the map:
