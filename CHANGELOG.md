@@ -23,6 +23,12 @@
 - **Settings > Repairs**: a robot in experimental mode (unknown model) says so there, with a link to report it, until its model is known; and a local server that lists no robot.
 - Diagnostics also say which rooms are cut short and rebuilt from the map image.
 
+### Privacy and safety
+- **Diagnostics: identifiers hidden in long answers too.** An answer of more than 500 characters is kept as text, where the redaction by key did nothing: serial number, MAC, Wi-Fi name could stay in a file attached to an issue. They are now replaced before the text is cut. The address of a self-hosted server is no longer in the file either, only its kind (`mqtt` / `mqtts`).
+- **The map is only sent to users allowed to see the vacuum** (the card's WebSocket command now checks the user's read permission on the entity).
+- **`vacuum.send_command` `spot_area` with no valid room is refused** instead of being sent with an empty list, and `custom_area` with missing or unreadable coordinates says so instead of an unexpected error.
+- Firmware and MAC are given to the device registry the way Home Assistant now asks (deprecation warning of 2026.12).
+
 ### New entities
 - **Cleaning ended** event: fires "finished" (back on its dock) or "stopped", with the rooms in the order they were cleaned, minutes, m², start and end. For a notification, trigger on its state.
 - **Mop attached** (diagnostic): the mop plate is on the robot, as reported by the robot.
