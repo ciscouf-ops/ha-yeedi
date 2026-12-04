@@ -7,6 +7,11 @@ MANUFACTURER = "yeedi"
 
 CONF_ACCOUNT_CREDENTIALS = "account_credentials"
 
+# Self-hosted server (Bumper); same names as the Home Assistant Ecovacs integration.
+CONF_OVERRIDE_REST_URL = "override_rest_url"
+CONF_OVERRIDE_MQTT_URL = "override_mqtt_url"
+CONF_VERIFY_MQTT_CERTIFICATE = "verify_mqtt_certificate"
+
 # Only the components a robot reports get entities (``life_span.types`` of its sheet).
 SUPPORTED_LIFESPANS = (
     LifeSpan.BRUSH,

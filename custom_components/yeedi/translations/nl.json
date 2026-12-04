@@ -7,7 +7,15 @@
         "data": {
           "username": "E-mail",
           "password": "Wachtwoord",
-          "country": "Land"
+          "country": "Land",
+          "override_rest_url": "Eigen REST-adres (optioneel)",
+          "override_mqtt_url": "Eigen MQTT-adres (optioneel)",
+          "verify_mqtt_certificate": "Certificaat van de MQTT-server controleren"
+        },
+        "data_description": {
+          "override_rest_url": "Alleen voor een lokale server zoals Bumper, bijv. http://192.168.1.10:8007. Leeg laten voor de yeedi-cloud.",
+          "override_mqtt_url": "Alleen voor een lokale server zoals Bumper, bijv. mqtts://192.168.1.10:8883. Leeg laten voor de yeedi-cloud.",
+          "verify_mqtt_certificate": "Uitzetten voor Bumper, dat zijn certificaat met een eigen certificaatautoriteit ondertekent."
         }
       },
       "device_verification": {
@@ -22,7 +30,8 @@
       "cannot_connect": "Verbinden mislukt",
       "invalid_auth": "Ongeldige authenticatie",
       "invalid_verification_code": "Ongeldige verificatiecode",
-      "unknown": "Onverwachte fout"
+      "unknown": "Onverwachte fout",
+      "invalid_url": "Het eigen serveradres is ongeldig. Gebruik een volledig adres, bijv. http://192.168.1.10:8007 of mqtts://192.168.1.10:8883."
     },
     "abort": {
       "already_configured": "Account is al geconfigureerd",

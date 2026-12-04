@@ -7,7 +7,15 @@
         "data": {
           "username": "E-mail",
           "password": "Mot de passe",
-          "country": "Pays"
+          "country": "Pays",
+          "override_rest_url": "Adresse REST auto-hébergée (facultatif)",
+          "override_mqtt_url": "Adresse MQTT auto-hébergée (facultatif)",
+          "verify_mqtt_certificate": "Vérifier le certificat du serveur MQTT"
+        },
+        "data_description": {
+          "override_rest_url": "Uniquement pour un serveur local comme Bumper, par ex. http://192.168.1.10:8007. Laisser vide pour le cloud yeedi.",
+          "override_mqtt_url": "Uniquement pour un serveur local comme Bumper, par ex. mqtts://192.168.1.10:8883. Laisser vide pour le cloud yeedi.",
+          "verify_mqtt_certificate": "À désactiver pour Bumper, qui signe son certificat avec sa propre autorité de certification."
         }
       },
       "device_verification": {
@@ -22,7 +30,8 @@
       "cannot_connect": "Connexion impossible",
       "invalid_auth": "Identifiants invalides",
       "invalid_verification_code": "Code de vérification invalide",
-      "unknown": "Erreur inattendue"
+      "unknown": "Erreur inattendue",
+      "invalid_url": "L'adresse auto-hébergée n'est pas valide. Utilisez une adresse complète, par ex. http://192.168.1.10:8007 ou mqtts://192.168.1.10:8883."
     },
     "abort": {
       "already_configured": "Ce compte est déjà configuré",

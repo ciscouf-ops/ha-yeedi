@@ -38,6 +38,7 @@ from homeassistant.helpers import aiohttp_client, device_registry as dr
 
 from .auth import YeediAuthenticator, create_yeedi_rest_config
 from .const import CONF_ACCOUNT_CREDENTIALS, DOMAIN
+from .selfhosted import mqtt_kwargs, rest_url
 from .hardware import experimental_device_info, register_yeedi_models
 from .map_data import YeediMapData
 from .suction import YeediSuction
@@ -69,6 +70,7 @@ class YeediController:
                 aiohttp_client.async_get_clientsession(hass),
                 device_id=self._device_id,
                 alpha_2_country=country,
+                override_rest_url=rest_url(config),
             ),
             config[CONF_USERNAME],
             md5(config[CONF_PASSWORD]),
@@ -85,7 +87,10 @@ class YeediController:
         )
         self._api_client = ApiClient(self._authenticator)
         self._mqtt_config_fn = partial(
-            create_mqtt_config, device_id=self._device_id, country=country
+            create_mqtt_config,
+            device_id=self._device_id,
+            country=country,
+            **mqtt_kwargs(config),
         )
         self._mqtt_client: MqttClient | None = None
 

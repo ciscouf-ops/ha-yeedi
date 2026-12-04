@@ -7,7 +7,15 @@
         "data": {
           "username": "E-mail",
           "password": "Password",
-          "country": "Paese"
+          "country": "Paese",
+          "override_rest_url": "Indirizzo REST self-hosted (facoltativo)",
+          "override_mqtt_url": "Indirizzo MQTT self-hosted (facoltativo)",
+          "verify_mqtt_certificate": "Verifica il certificato del server MQTT"
+        },
+        "data_description": {
+          "override_rest_url": "Solo per un server locale come Bumper, ad es. http://192.168.1.10:8007. Lascia vuoto per il cloud yeedi.",
+          "override_mqtt_url": "Solo per un server locale come Bumper, ad es. mqtts://192.168.1.10:8883. Lascia vuoto per il cloud yeedi.",
+          "verify_mqtt_certificate": "Disattivalo per Bumper, che firma il certificato con la propria autorità di certificazione."
         }
       },
       "device_verification": {
@@ -22,7 +30,8 @@
       "cannot_connect": "Connessione non riuscita",
       "invalid_auth": "Credenziali non valide",
       "invalid_verification_code": "Codice di verifica non valido",
-      "unknown": "Errore imprevisto"
+      "unknown": "Errore imprevisto",
+      "invalid_url": "L'indirizzo self-hosted non è valido. Usa un indirizzo completo, ad es. http://192.168.1.10:8007 o mqtts://192.168.1.10:8883."
     },
     "abort": {
       "already_configured": "Questo account è già configurato",

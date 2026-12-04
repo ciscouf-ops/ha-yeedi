@@ -46,7 +46,15 @@ from homeassistant.core import callback
 from homeassistant.helpers import aiohttp_client, selector
 
 from .auth import YeediAuthenticator, create_yeedi_rest_config
-from .const import CONF_ACCOUNT_CREDENTIALS, CONF_STATION, DOMAIN
+from .const import (
+    CONF_ACCOUNT_CREDENTIALS,
+    CONF_OVERRIDE_MQTT_URL,
+    CONF_OVERRIDE_REST_URL,
+    CONF_STATION,
+    CONF_VERIFY_MQTT_CERTIFICATE,
+    DOMAIN,
+)
+from .selfhosted import mqtt_kwargs, rest_url
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -79,6 +87,7 @@ class YeediConfigFlow(ConfigFlow, domain=DOMAIN):
                 aiohttp_client.async_get_clientsession(self.hass),
                 device_id=self._device_id,
                 alpha_2_country=user_input[CONF_COUNTRY],
+                override_rest_url=rest_url(user_input),
             ),
             user_input[CONF_USERNAME],
             md5(user_input[CONF_PASSWORD]),
@@ -106,6 +115,10 @@ class YeediConfigFlow(ConfigFlow, domain=DOMAIN):
             await authenticator.authenticate()
         except DeviceVerificationRequiredError:
             raise
+        except (ValueError, UnicodeError):
+            # A self-hosted address that is not a valid URL or host name
+            _LOGGER.debug("Invalid self-hosted REST address", exc_info=True)
+            return {"base": "invalid_url"}
         except ClientError:
             _LOGGER.debug("Cannot connect", exc_info=True)
             return {"base": "cannot_connect"}
@@ -115,11 +128,17 @@ class YeediConfigFlow(ConfigFlow, domain=DOMAIN):
             _LOGGER.exception("Unexpected exception during login")
             return {"base": "unknown"}
 
-        mqtt_config = await self.hass.async_add_executor_job(
-            lambda: create_mqtt_config(
-                device_id=self._device_id, country=self._input[CONF_COUNTRY]
+        try:
+            mqtt_config = await self.hass.async_add_executor_job(
+                lambda: create_mqtt_config(
+                    device_id=self._device_id,
+                    country=self._input[CONF_COUNTRY],
+                    **mqtt_kwargs(self._input),
+                )
             )
-        )
+        except (ValueError, UnicodeError):
+            _LOGGER.debug("Invalid self-hosted MQTT address", exc_info=True)
+            return {"base": "invalid_url"}
         try:
             await MqttClient(mqtt_config, authenticator).verify_config()
         except MqttError:
@@ -155,6 +174,14 @@ class YeediConfigFlow(ConfigFlow, domain=DOMAIN):
                 selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
             ),
             vol.Required(CONF_COUNTRY): selector.CountrySelector(),
+            # Leave both addresses empty for the yeedi cloud; fill them in for Bumper.
+            vol.Optional(CONF_OVERRIDE_REST_URL): selector.TextSelector(
+                selector.TextSelectorConfig(type=selector.TextSelectorType.URL)
+            ),
+            vol.Optional(CONF_OVERRIDE_MQTT_URL): selector.TextSelector(
+                selector.TextSelectorConfig(type=selector.TextSelectorType.URL)
+            ),
+            vol.Optional(CONF_VERIFY_MQTT_CERTIFICATE, default=True): selector.BooleanSelector(),
         }
         if not user_input:
             user_input = {CONF_COUNTRY: self.hass.config.country}

@@ -7,7 +7,15 @@
         "data": {
           "username": "E-mail",
           "password": "Hasło",
-          "country": "Kraj"
+          "country": "Kraj",
+          "override_rest_url": "Adres własnego serwera REST (opcjonalnie)",
+          "override_mqtt_url": "Adres własnego serwera MQTT (opcjonalnie)",
+          "verify_mqtt_certificate": "Sprawdzaj certyfikat serwera MQTT"
+        },
+        "data_description": {
+          "override_rest_url": "Tylko dla lokalnego serwera, np. Bumper: http://192.168.1.10:8007. Zostaw puste dla chmury yeedi.",
+          "override_mqtt_url": "Tylko dla lokalnego serwera, np. Bumper: mqtts://192.168.1.10:8883. Zostaw puste dla chmury yeedi.",
+          "verify_mqtt_certificate": "Wyłącz dla Bumpera, który podpisuje certyfikat własnym urzędem certyfikacji."
         }
       },
       "device_verification": {
@@ -22,7 +30,8 @@
       "cannot_connect": "Nie udało się połączyć",
       "invalid_auth": "Nieprawidłowe uwierzytelnienie",
       "invalid_verification_code": "Nieprawidłowy kod weryfikacyjny",
-      "unknown": "Nieoczekiwany błąd"
+      "unknown": "Nieoczekiwany błąd",
+      "invalid_url": "Adres własnego serwera jest nieprawidłowy. Podaj pełny adres, np. http://192.168.1.10:8007 lub mqtts://192.168.1.10:8883."
     },
     "abort": {
       "already_configured": "Konto jest już skonfigurowane",
