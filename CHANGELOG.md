@@ -15,7 +15,8 @@
 
 ### Map card
 - **The map shows what the robot really cleans**: the rooms (in their order) or the zone of its current job, as the robot reports them, also for a job started from the yeedi app or carried on after a pause. Before, it showed what the card had sent. The progress estimate follows the same rooms.
-- **Paused robot: picked rooms start a new job.** Once rooms are picked, the main button cleans them instead of "Resume", and the paused job's rooms are no longer drawn over the pick. A **Stop** button ends a paused job.
+- **Paused robot: picked rooms start a new job.** Once rooms are picked, the main button cleans them instead of "Resume", and the paused job's rooms are no longer drawn over the pick. A **stop** button, joined to "Resume", ends a paused job (the robot stays where it is).
+- **README screenshots redone** with the current card (battery, footer), and one of a paused robot. `tests/card/screenshots.cjs` makes them again.
 - **Before the first cleaning, the card says the map comes with it**: the robot only sends the room outlines while it cleans, so a new install showed an empty map with no explanation (#8).
 - **"Last cleaning" says it the way people do**: minutes, hours today, "yesterday", then days, weeks, months, instead of "40 hours ago".
 - **"Last cleaning" no longer jumps to "a few hours ago" without a cleaning.** When it reconnects, the robot sends the stats of its last cleaning again, and the end time moved to that moment. The same stats sent again are now ignored.

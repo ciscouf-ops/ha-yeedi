@@ -177,9 +177,13 @@ show:                  # optional: everything is shown by default, hide what you
 
 *Left: `show: {trace: false, zone: false, suction: false, water: false, station: false, footer: false}`. Right: `show: {map: false, footer: false}`.*
 
-Parts you can hide with `show`: `name`, `status`, `battery`, `battery_percent` (the percentage next to the battery icon), `tanks` (station water alerts), `map`, `room_names`, `restrictions` (no-mop zones and virtual walls), `dock`, `robot`, `trace`, `buttons` (clean, pause, resume and stop, dock), `zone`, `suction`, `water`, `station`, `footer` (last cleaning or progress), and `history` (the last 3 cleanings, hidden unless you set `history: true`). The card editor has the same switches under "What the card shows". Without the map, the rooms show as buttons. The older `controls: false` still works.
+Parts you can hide with `show`: `name`, `status`, `battery`, `battery_percent` (the percentage next to the battery icon), `tanks` (station water alerts), `map`, `room_names`, `restrictions` (no-mop zones and virtual walls), `dock`, `robot`, `trace`, `buttons` (clean, pause, resume, stop, dock), `zone`, `suction`, `water`, `station`, `footer` (last cleaning or progress), and `history` (the last 3 cleanings, hidden unless you set `history: true`). The card editor has the same switches under "What the card shows". Without the map, the rooms show as buttons. The older `controls: false` still works.
 
-While the robot cleans, or is paused, the map shows the rooms (in their order) or the zone of the job the robot reports, wherever it was started. Rooms picked while the robot is paused start a new job: the paused one is stopped first.
+While the robot cleans, or is paused, the map shows the rooms (in their order) or the zone of the job the robot reports, wherever it was started. When it is paused, **Resume** carries on with that job, the square next to it ends it (the robot stays where it is) and **Dock** sends the robot back to its base, the job still paused. Rooms picked while the robot is paused start a new job: the paused one is stopped first.
+
+<p align="center">
+  <img src="docs/card-paused.png" width="300" alt="Map card with the robot paused: the rooms of its job, Resume with its stop button, and Dock">
+</p>
 
 Room names come, in this order, from `room_names`, from the Home Assistant area each room is associated with (vacuum entity settings → segments), and from the robot.
 

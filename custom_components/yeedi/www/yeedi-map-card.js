@@ -688,15 +688,17 @@ class YeediMapCard extends HTMLElement {
     const dis = pending || noZone ? ' disabled' : '';
     const icon = (i) => `<ha-icon icon="${pending ? 'mdi:loading' : i}"${pending ? ' class="spin"' : ''}></ha-icon>`;
     if (moving) main = `<button class="btn main" data-act="pause"${dis}>${icon('mdi:pause')}${text.pause}</button>`;
-    else if (paused && !picked) main = `<button class="btn main" data-act="resume"${dis}>${icon('mdi:play')}${text.resume}</button>`;
+    // Paused: Resume, with Stop (ends the paused job) joined to its right in one button.
+    else if (paused && !picked) {
+      main = `<div class="split"><button class="btn main" data-act="resume"${dis}>${icon('mdi:play')}${text.resume}</button>`
+        + `<button class="btn endjob" data-act="stop" title="${esc(text.stop)}" aria-label="${esc(text.stop)}"${dis}><ha-icon icon="mdi:stop"></ha-icon></button></div>`;
+    }
     else main = `<button class="btn main" data-act="clean"${dis}>${icon('mdi:play')}${this._zoneMode ? text.clean_zone : roomsLabel}</button>`;
     const clear = (n || this._zone) && !moving ? `<button class="btn flat" data-act="clear">${text.clear}</button>` : '';
     const hasMap = this._data && this._data.rooms && this._data.rooms.some((r) => r.outline && r.outline.length > 2);
     const zone = !moving && !paused && hasMap && !n && this._show('zone') && this._show('map')
       ? `<button class="btn flat${this._zoneMode ? ' on' : ''}" data-act="zone" title="${esc(text.zone_help)}"><ha-icon icon="mdi:selection-drag"></ha-icon>${text.zone}</button>` : '';
     const dock = st.state !== 'docked' ? `<button class="btn flat" data-act="dock"${pending ? ' disabled' : ''}><ha-icon icon="mdi:home-import-outline"></ha-icon>${text.dock}</button>` : '';
-    // A paused job can be ended (the robot then stays where it is).
-    const stop = paused && !picked ? `<button class="btn flat" data-act="stop"${pending ? ' disabled' : ''}><ha-icon icon="mdi:stop"></ha-icon>${text.stop}</button>` : '';
 
     // Suction and water: one icon per level (the label is the tooltip), the current
     // level written next to the row title.
@@ -744,7 +746,7 @@ class YeediMapCard extends HTMLElement {
       ? `<div class="row"><span class="lbl">${esc(text.station)}</span><div class="chips">${related.station.map((b) => `<button class="chip" data-station="${esc(b.entity)}"><ha-icon icon="${stIcons[b.key][0]}"></ha-icon>${esc(stIcons[b.key][1])}</button>`).join('')}</div></div>` : '';
 
     const hint = this._zoneMode && !this._zone ? `<div class="foot">${esc(text.zone_help)}</div>` : '';
-    const buttons = this._show('buttons') ? `<div class="actions">${main}${clear}${stop}${zone}${dock}</div>${hint}` : '';
+    const buttons = this._show('buttons') ? `<div class="actions">${main}${clear}${zone}${dock}</div>${hint}` : '';
     return `${buttons}${fan}${water}${station}${this._show('footer') ? this._lastClean(related, moving) : ''}${this._show('history') ? this._history() : ''}`;
   }
 
@@ -1017,6 +1019,9 @@ const STYLE = `
   .btn.flat { background: color-mix(in srgb, var(--primary-text-color) 8%, transparent); color: var(--primary-text-color); }
   .btn.flat.on { background: color-mix(in srgb, var(--primary-color) 22%, transparent); color: var(--primary-color); }
   .btn ha-icon { --mdc-icon-size: 18px; }
+  .split { display: flex; flex: 1 1 auto; }
+  .split .btn.main { border-radius: 18px 0 0 18px; }
+  .split .btn.endjob { padding: 8px 16px; border-radius: 0 18px 18px 0; box-shadow: inset 1px 0 0 rgba(255, 255, 255, .5); }
   .row { display: flex; align-items: center; gap: 10px; padding: 4px 16px; }
   .row:last-child { padding-bottom: 14px; }
   .foot { padding: 2px 16px 12px; font-size: 12px; color: var(--secondary-text-color); }
