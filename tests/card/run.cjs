@@ -60,6 +60,54 @@ function eq(a, b, what) { if (norm(a) !== norm(b)) throw new Error(`${what}: ${n
     await page.close();
   });
 
+  await test('x2: picked rooms cleaned twice, back to once after', async () => {
+    const { page } = await open(browser, 'vac_max');
+    const click = (sel) => page.evaluate((q) => document.querySelector('yeedi-map-card').shadowRoot.querySelector(q).dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })), sel);
+    eq(await root(page, '[data-act="passes"]'), 0, 'no x2 without a pick');
+    await click('path.room[data-room="2"]');
+    await page.waitForTimeout(30);
+    eq(await root(page, '[data-act="passes"]'), 1, 'x2 with a pick');
+    await click('[data-act="passes"]');
+    await page.waitForTimeout(30);
+    eq(await root(page, '[data-act="passes"].on'), 1, 'x2 on');
+    await click('[data-act="clean"]');
+    const calls = await page.evaluate(() => window.calls);
+    const sent = calls.find((c) => c[2] && c[2].params && c[2].params.rooms);
+    eq(sent && sent[2].params.cleanings, 2, 'two passes sent');
+    await page.close();
+  });
+
+  await test('mop not attached: water dimmed, with a note; attached: as usual', async () => {
+    const off = (await open(browser, 'vac_max_no_mop')).page;
+    eq(await root(off, '.mopoff .row'), 1, 'water dimmed');
+    eq(await root(off, '.mopnote'), 1, 'note');
+    await off.close();
+    const on = (await open(browser, 'vac_max')).page;
+    eq(await root(on, '.mopoff'), 0, 'not dimmed without the sensor');
+    await on.close();
+  });
+
+  await test('after Clean, the button stays grey until the robot cleans', async () => {
+    const { page } = await open(browser, 'vac_max');
+    const setState = (v) => page.evaluate((state) => {
+      const card = document.querySelector('yeedi-map-card');
+      const states = { ...window.hass.states, 'vacuum.robot': { ...window.hass.states['vacuum.robot'], state } };
+      window.hass = { ...window.hass, states };
+      card.hass = window.hass;
+    }, v);
+    await page.evaluate(() => document.querySelector('yeedi-map-card').shadowRoot.querySelector('[data-act="clean"]').click());
+    await page.waitForTimeout(30);
+    eq(await root(page, '.btn.main.pending[disabled]'), 1, 'grey at once');
+    await setState('idle'); // leaving the dock: not there yet
+    await page.waitForTimeout(30);
+    eq(await root(page, '.btn.main.pending'), 1, 'still grey when idle');
+    await setState('cleaning');
+    await page.waitForTimeout(30);
+    eq(await root(page, '.btn.main.pending'), 0, 'not grey once cleaning');
+    eq(await root(page, '[data-act="pause"]'), 1, 'pause');
+    await page.close();
+  });
+
   await test('vac station cleaning rooms: order badges of the plan', async () => {
     const { page } = await open(browser, 'vac_station');
     eq(await root(page, 'circle.badge'), 3, 'badges');
@@ -88,6 +136,18 @@ function eq(a, b, what) { if (norm(a) !== norm(b)) throw new Error(`${what}: ${n
     const calls = await page.evaluate(() => window.calls);
     const rooms = calls.find((c) => c[2] && c[2].params && c[2].params.rooms);
     eq(rooms && rooms[2].params.rooms, '2', 'new rooms sent');
+    await page.close();
+  });
+
+  await test('docked with a paused job: Resume and stop, the state says so', async () => {
+    const { page } = await open(browser, 'vac2_docked_paused');
+    eq(await root(page, '.split [data-act="resume"]'), 1, 'resume');
+    eq(await root(page, '.split [data-act="stop"]'), 1, 'stop joined to resume');
+    eq(await root(page, 'path.selring'), 2, 'rooms of the paused job');
+    const head = await page.evaluate(() => document.querySelector('yeedi-map-card').shadowRoot.querySelector('ha-card').textContent);
+    eq(/Docked \(paused\)/.test(head), true, 'state text');
+    await page.evaluate(() => document.querySelector('yeedi-map-card').shadowRoot.querySelector('[data-act="resume"]').click());
+    eq((await page.evaluate(() => window.calls)).some((c) => c[1] === 'start'), true, 'start (resumed by the integration)');
     await page.close();
   });
 

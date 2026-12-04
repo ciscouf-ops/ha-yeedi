@@ -222,3 +222,45 @@ async def test_old_working_report_on_the_dock_is_not_a_job() -> None:
     vac._job = CleanJobEvent(active=True, kind="spotArea", motion="working", rooms=(1,))
     await vac.async_clean_rooms([2])
     assert device.commands == [("area", CleanMode.SPOT_AREA, "2", 1)]
+
+
+async def test_resume_as_sent_while_docked(sent) -> None:
+    """A job paused on the dock: resume stays resume (deebot-client would start anew)."""
+    from custom_components.yeedi.commands import as_sent
+
+    bus = FakeEventBus()
+    bus.last[StateEvent] = StateEvent(State.DOCKED)
+    await as_sent(CleanV2OrClean(CleanAction.RESUME)).execute(None, {"class": "aaxesz"}, bus)
+    assert sent[-1] == ("clean_V2", {"act": "resume", "content": {}})
+    # Without it, deebot-client turns it into a new start.
+    await CleanV2OrClean(CleanAction.RESUME).execute(None, {"class": "aaxesz"}, bus)
+    assert sent[-1][1]["act"] == "start"
+    # The fallbacks keep the action too.
+    command = as_sent(CleanV2OrClean(CleanAction.RESUME))
+    (bare,) = command._handle_response(bus, UNKNOW_TYPE).requested_commands
+    await bare.execute(None, {"class": "aaxesz"}, bus)
+    assert sent[-1] == ("clean_V2", {"act": "resume"})
+
+
+async def test_start_resumes_a_job_paused_on_the_dock(sent) -> None:
+    caps = MagicMock()
+    caps.device_type = DeviceType.VACUUM
+    caps.fan_speed = None
+    caps.water = None
+    caps.clean.action.command = CleanV2OrClean
+    device = FakeDevice(capabilities=caps)
+    device.events.last[StateEvent] = StateEvent(State.DOCKED)
+    vac = YeediVacuum(device, YeediSuction(device))
+    vac.hass = MagicMock()
+    vac.async_write_ha_state = lambda: None
+    vac._attr_activity = vacuum_module.VacuumActivity.DOCKED
+    vac._job = CleanJobEvent(active=True, kind="spotArea", motion="pause", rooms=(1, 2))
+    await vac.async_start()
+    (command,) = device.commands
+    await command.execute(None, {"class": "aaxesz"}, device.events)
+    assert sent[-1][1]["act"] == "resume"
+    # No paused job: a plain start, which cleans everything.
+    vac._job = CleanJobEvent(active=False)
+    await vac.async_start()
+    await device.commands[-1].execute(None, {"class": "aaxesz"}, device.events)
+    assert sent[-1][1] == {"act": "start", "content": {"type": "auto"}}

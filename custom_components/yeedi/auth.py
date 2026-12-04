@@ -26,6 +26,8 @@ from deebot_client.const import COUNTRY_CHINA, PATH_API_USERS_USER, REALM
 from deebot_client.exceptions import AuthenticationError
 from deebot_client.models import AccountCredentials
 
+from .robot_log import RobotLog
+
 YEEDI_CLIENT_KEY = "1581917520081"
 YEEDI_CLIENT_SECRET = "ed5b3dd9a0253de7d90305d077eb5fee"  # noqa: S105
 YEEDI_AUTH_CLIENT_KEY = "1581923437995"
@@ -141,7 +143,11 @@ class YeediAuthClient(_AuthClient):
 
 
 class YeediAuthenticator(Authenticator):
-    """Authenticator that logs in through the Yeedi endpoints."""
+    """Authenticator that logs in through the Yeedi endpoints.
+
+    With a ``robot_log``, each command sent to a robot and its answer are kept for the
+    diagnostics.
+    """
 
     def __init__(
         self,
@@ -150,6 +156,7 @@ class YeediAuthenticator(Authenticator):
         password_hash: str,
         *,
         account_credentials: AccountCredentials | None = None,
+        robot_log: RobotLog | None = None,
     ) -> None:
         super().__init__(
             config,
@@ -163,3 +170,25 @@ class YeediAuthenticator(Authenticator):
             password_hash,
             on_account_credentials=self._set_account_credentials,
         )
+        self._robot_log = robot_log
+
+    async def post_authenticated(
+        self,
+        path: str,
+        json: dict[str, Any],
+        *,
+        query_params: dict[str, Any] | None = None,
+        headers: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Post, and keep the exchange for the diagnostics."""
+        try:
+            response = await super().post_authenticated(
+                path, json, query_params=query_params, headers=headers
+            )
+        except Exception as err:
+            if self._robot_log is not None:
+                self._robot_log.command(json, None, err)
+            raise
+        if self._robot_log is not None:
+            self._robot_log.command(json, response)
+        return response

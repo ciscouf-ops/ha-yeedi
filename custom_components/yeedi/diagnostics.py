@@ -27,6 +27,11 @@ TO_REDACT = {
     "ip",
     "ssid",
     "homeId",
+    "sn",
+    "bssid",
+    "wifiName",
+    "toId",
+    "toRes",
 }
 
 
@@ -47,7 +52,11 @@ def _device_dump(device: Any, controller: Any) -> dict[str, Any]:
         },
         "firmware": device.fw_version,
         "suction": {"current": suction.current, "options": suction.options} if suction else None,
-        "map": _map_dump(map_data.as_dict()) if map_data else None,
+        "map": _map_dump(map_data.as_dict(), getattr(map_data, "image_pieces", None))
+        if map_data
+        else None,
+        # What was sent to the robot and what it answered or pushed, most recent last.
+        "exchanges": controller.robot_log.dump(did) if hasattr(controller, "robot_log") else None,
     }
 
 
@@ -58,15 +67,22 @@ def _water_dump(amount: Any) -> Any:
     return {"min": getattr(amount, "min", None), "max": getattr(amount, "max", None)}
 
 
-def _map_dump(data: dict[str, Any]) -> dict[str, Any]:
+def _map_dump(data: dict[str, Any], image_pieces: int | None = None) -> dict[str, Any]:
     """Keep the shape of the map data without the coordinates themselves."""
     return {
         "map_id": data.get("map_id"),
         "state": data.get("state"),
         "rooms": [
-            {"id": r["id"], "name": r.get("name"), "outline_points": len(r.get("outline") or [])}
+            {
+                "id": r["id"],
+                "name": r.get("name"),
+                "outline_points": len(r.get("outline") or []),
+                "cut_short": r.get("cut"),
+                "rebuilt_from_map_image": r.get("rebuilt"),
+            }
             for r in data.get("rooms", [])
         ],
+        "map_image_pieces": image_pieces,
         "has_robot_position": data.get("robot") is not None,
         "has_dock_position": data.get("dock") is not None,
         "trace_points": len(data.get("trace") or []),

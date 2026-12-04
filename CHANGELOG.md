@@ -4,18 +4,36 @@
 
 ### Rooms and zones while the robot is paused (#9)
 - **Rooms or a zone picked while the robot is paused are now cleaned.** A robot sent back to its dock in the middle of a job keeps it paused, and deebot-client turned any start into a "resume" while paused, dropping the rooms: the robot carried on with its old job (one room asked, the two rooms of the job before cleaned). A room or zone cleaning is now always a new job: the robot's current job (cleaning, paused, or paused on its dock) is stopped first, then the new one starts. "Start" alone still resumes a paused job.
+- **A job the robot keeps paused on its dock is resumed.** Sent back in the middle of a job, the robot reports being docked but keeps the job: "Start" now sends a real "resume" then (deebot-client turned it into a new full cleaning), and the card shows "Resume" with the stop button, the state reading "Docked (paused)".
 - **Stop and pause sent again with the action alone** when a `clean_V2` robot refuses them as deebot-client words them (`content: {"type": ""}`), before falling back to `clean`, which the vac 2 pro ignores.
 - The robot state is asked with `getCleanInfo_V2` when a robot does not know `getCleanInfo`.
+
+### Rooms cut short (#5)
+- **Rooms the robot cut short are rebuilt from the image of its map.** Yeedi robots cut the outline of a large room at about 2048 characters. The robot also sends an image of its map, on the same 5 cm grid, saying where its floor is: the room is the floor along its cut outline that no other room covers, and its border is the outline the robot would have sent. Outlines of the rooms (and the doorways they cross) keep a room from running into the next one; when unsure (a doorway no outline crosses), nothing is rebuilt. The right angle of 0.2.15b3 stays meanwhile, and where the image cannot tell: it is a guess, wrong for an L-shaped room. A rebuilt room is kept until the robot sends another outline. Only asked for (`getMajorMap`, `getMinorMap`) when a room is cut short.
 
 ### Self-hosted server (Bumper, experimental)
 - **The integration can use a local [Bumper](https://github.com/MVladislav/bumper) server instead of the yeedi cloud** (#10, thanks @letigre2389). The setup now starts with a choice: *yeedi cloud* or *Local server (Bumper, experimental)*; only the second asks for the REST and MQTT addresses, with the same option names as Home Assistant's Ecovacs integration. Only tested with a yeedi vac max (`04z443`). Nothing in the integration depends on the model: Bumper knows every yeedi class, and what differs from one robot to another (DNS, certificates, MQTT port) is set up in Bumper, see the README.
 - **Signing in again asks only for the password**; the country and a local server are kept.
 - A local server address that is not valid says so ("The self-hosted address is not valid") instead of an unexpected error.
-- **A local server that lists no robot says so in the log**, with what to check: a robot shows up there only once it has connected to the server.
+- **A local server that lists no robot stops the setup**, with what to check: a robot shows up there only once it has connected to the server (not when signing in again). Later on, the same shows in Settings > Repairs.
+- **An MQTT address without `mqtt://` or `mqtts://` says it is not valid** (it was an unexpected error), and `mqtt://` (Bumper's port 1883, no TLS) works with the certificate check off.
+
+### Help when something goes wrong
+- **The diagnostics file has the last exchanges with each robot**: what was sent, what the robot answered (refusals such as 20003 "not supported" or 20011 "unknown type", timeouts) and what it pushed, most recent last. Testers no longer need a debug log for most issues. Map and position traffic is only counted (it holds the plan of the home), identifiers and network details are redacted, as for the rest of the file.
+- **Settings > Repairs**: a robot in experimental mode (unknown model) says so there, with a link to report it, until its model is known; and a local server that lists no robot.
+- Diagnostics also say which rooms are cut short and rebuilt from the map image.
+
+### New entities
+- **Cleaning ended** event: fires "finished" (back on its dock) or "stopped", with the rooms in the order they were cleaned, minutes, m², start and end. For a notification, trigger on its state.
+- **Mop attached** (diagnostic): the mop plate is on the robot, as reported by the robot.
 
 ### Map card
 - **The map shows what the robot really cleans**: the rooms (in their order) or the zone of its current job, as the robot reports them, also for a job started from the yeedi app or carried on after a pause. Before, it showed what the card had sent. The progress estimate follows the same rooms.
 - **Paused robot: picked rooms start a new job.** Once rooms are picked, the main button cleans them instead of "Resume", and the paused job's rooms are no longer drawn over the pick. A **stop** button, joined to "Resume", ends a paused job (the robot stays where it is).
+- **The button stays grey until the robot gets going.** After Clean, Resume, Pause, Stop or Dock, the main button is grey with a spinner until the robot reports the state it leads to (20 s at most). It used to turn back on as soon as the state changed, for instance while the robot left its dock, and read "Clean everything" again for a few seconds.
+- **x2: the picked rooms or the zone cleaned twice.** The number of passes is sent as `count` on `clean_V2` robots, as the app does (deebot-client left it out), and in each `freeClean` pair.
+- **Water dimmed when the mop plate is not on the robot**, with "Mop not attached" under it (robots with a mop plate).
+- In zone mode, the Clear button is gone: a new rectangle replaces the old one, and Zone leaves zone mode.
 - **README screenshots redone** with the current card (battery, footer), and one of a paused robot. `tests/card/screenshots.cjs` makes them again.
 - **Before the first cleaning, the card says the map comes with it**: the robot only sends the room outlines while it cleans, so a new install showed an empty map with no explanation (#8).
 - **"Last cleaning" says it the way people do**: minutes, hours today, "yesterday", then days, weeks, months, instead of "40 hours ago".

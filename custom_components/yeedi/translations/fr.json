@@ -55,7 +55,8 @@
       "invalid_auth": "Identifiants invalides",
       "invalid_verification_code": "Code de vérification invalide",
       "unknown": "Erreur inattendue",
-      "invalid_url": "L'adresse auto-hébergée n'est pas valide. Utilisez une adresse complète, par ex. http://192.168.1.10:8007 ou mqtts://192.168.1.10:8883."
+      "invalid_url": "L'adresse auto-hébergée n'est pas valide. Utilisez une adresse complète, par ex. http://192.168.1.10:8007 ou mqtts://192.168.1.10:8883.",
+      "no_robot": "Le serveur local ne liste aucun robot. Le robot doit d'abord s'y connecter : vérifiez son DNS et les certificats (README, Self-hosted server), redémarrez le robot, puis réessayez."
     },
     "abort": {
       "already_configured": "Ce compte est déjà configuré",
@@ -69,6 +70,9 @@
       },
       "dirty_water_full": {
         "name": "Réservoir d'eau sale plein"
+      },
+      "water_mop_attached": {
+        "name": "Serpillière installée"
       }
     },
     "select": {
@@ -332,6 +336,19 @@
       "mop_auto_wash_frequency": {
         "name": "Intervalle de lavage de la serpillière"
       }
+    },
+    "event": {
+      "cleaning": {
+        "name": "Fin de nettoyage",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "finished": "Terminé",
+              "stopped": "Interrompu"
+            }
+          }
+        }
+      }
     }
   },
   "exceptions": {
@@ -399,6 +416,16 @@
           "station": "Station d’auto-vidage"
         }
       }
+    }
+  },
+  "issues": {
+    "experimental_model": {
+      "title": "Modèle yeedi inconnu : {model}",
+      "description": "{name} (classe {model}) n'est pas encore connu de l'intégration. Il fonctionne en mode expérimental : certaines entités peuvent rester indisponibles. Ouvrez une issue sur {url} avec le nom du modèle et les diagnostics de l'intégration, pour qu'il soit ajouté."
+    },
+    "self_hosted_no_robot": {
+      "title": "Le serveur local ne liste aucun robot",
+      "description": "Le serveur {server} ne liste aucun robot. Un robot n'y apparaît qu'une fois connecté à lui : vérifiez que son DNS mène au serveur et qu'il accepte les certificats du serveur (README, Self-hosted server). Rechargez ensuite l'intégration."
     }
   }
 }

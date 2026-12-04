@@ -1,0 +1,84 @@
+"""Settings > Repairs: unknown models and a local server without robots."""
+
+from __future__ import annotations
+
+from unittest.mock import AsyncMock, MagicMock, patch
+
+from deebot_client.api_client import Devices
+from deebot_client.models import DeviceInfo
+from homeassistant.const import CONF_COUNTRY, CONF_DEVICE_ID, CONF_PASSWORD, CONF_USERNAME
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import issue_registry as ir
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.yeedi.const import CONF_OVERRIDE_MQTT_URL, CONF_OVERRIDE_REST_URL, DOMAIN
+from custom_components.yeedi.controller import YeediController, no_robot_issue_id
+from custom_components.yeedi.hardware import yeedi_950_capabilities
+
+ACCOUNT = {
+    CONF_USERNAME: "me@example.com",
+    CONF_PASSWORD: "secret",
+    CONF_COUNTRY: "FR",
+    CONF_DEVICE_ID: "ABCD1234",
+}
+LOCAL = {
+    CONF_OVERRIDE_REST_URL: "http://192.168.1.10:8007",
+    CONF_OVERRIDE_MQTT_URL: "mqtt://192.168.1.10",
+}
+
+
+async def _initialize(hass: HomeAssistant, data: dict, devices: Devices) -> YeediController:
+    entry = MockConfigEntry(domain=DOMAIN, data=data)
+    entry.add_to_hass(hass)
+    controller = YeediController(hass, entry)
+    with (
+        patch("custom_components.yeedi.controller.ApiClient.get_devices", AsyncMock(return_value=devices)),
+        patch.object(YeediController, "_get_mqtt_client", AsyncMock(return_value=MagicMock())),
+        patch("custom_components.yeedi.controller.YeediDevice.initialize", AsyncMock()),
+    ):
+        await controller.initialize()
+    return controller
+
+
+async def test_local_server_without_robot(hass: HomeAssistant) -> None:
+    controller = await _initialize(hass, {**ACCOUNT, **LOCAL}, Devices([], [], []))
+    issue_id = no_robot_issue_id(controller._entry.entry_id)
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, issue_id)
+    assert issue is not None
+    assert issue.translation_key == "self_hosted_no_robot"
+    assert issue.translation_placeholders == {"server": "http://192.168.1.10:8007"}
+    # Once the robot is there, the issue goes away.
+    api = {"did": "d1", "class": "04z443", "resource": "r", "name": "SN", "nick": "yeedi", "company": "eco-ng"}
+    found = Devices([DeviceInfo(api, yeedi_950_capabilities())], [], [])
+    map_data = MagicMock()
+    map_data.return_value.async_start = AsyncMock()
+    map_data.return_value.async_stop = AsyncMock()
+    with (
+        patch("custom_components.yeedi.controller.ApiClient.get_devices", AsyncMock(return_value=found)),
+        patch.object(YeediController, "_get_mqtt_client", AsyncMock(return_value=MagicMock())),
+        patch("custom_components.yeedi.controller.YeediDevice.initialize", AsyncMock()),
+        patch("custom_components.yeedi.controller.YeediDevice.teardown", AsyncMock()),
+        patch("custom_components.yeedi.controller.YeediMapData", map_data),
+        patch("custom_components.yeedi.controller.YeediSuction"),
+        patch.object(YeediController, "_subscribe_device_info_events"),
+        # The new robot asks for its state at once: nothing leaves the test.
+        patch("deebot_client.command.Command.execute", AsyncMock()),
+    ):
+        await controller.initialize()
+        await controller.teardown()
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
+
+
+async def test_cloud_without_robot_is_no_repair(hass: HomeAssistant) -> None:
+    controller = await _initialize(hass, ACCOUNT, Devices([], [], []))
+    assert ir.async_get(hass).async_get_issue(DOMAIN, no_robot_issue_id(controller._entry.entry_id)) is None
+
+
+async def test_unknown_model_is_a_repair_until_it_is_known(hass: HomeAssistant) -> None:
+    unknown = {"did": "d2", "class": "zz9zz9", "resource": "r", "name": "SN2", "nick": "Robbie", "company": "eco-ng"}
+    controller = await _initialize(hass, ACCOUNT, Devices([], [], [unknown]))
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, "experimental_model_zz9zz9")
+    assert issue is not None
+    assert issue.translation_placeholders["name"] == "Robbie"
+    assert issue.learn_more_url.endswith("/issues")
+    await controller.teardown()

@@ -55,7 +55,8 @@
       "invalid_auth": "Credenziali non valide",
       "invalid_verification_code": "Codice di verifica non valido",
       "unknown": "Errore imprevisto",
-      "invalid_url": "L'indirizzo self-hosted non è valido. Usa un indirizzo completo, ad es. http://192.168.1.10:8007 o mqtts://192.168.1.10:8883."
+      "invalid_url": "L'indirizzo self-hosted non è valido. Usa un indirizzo completo, ad es. http://192.168.1.10:8007 o mqtts://192.168.1.10:8883.",
+      "no_robot": "Il server locale non elenca alcun robot. Il robot deve prima collegarsi: verifica il suo DNS e i certificati (README, Self-hosted server), riavvia il robot e riprova."
     },
     "abort": {
       "already_configured": "Questo account è già configurato",
@@ -69,6 +70,9 @@
       },
       "dirty_water_full": {
         "name": "Serbatoio acqua sporca pieno"
+      },
+      "water_mop_attached": {
+        "name": "Panno montato"
       }
     },
     "select": {
@@ -332,6 +336,19 @@
       "mop_auto_wash_frequency": {
         "name": "Intervallo di lavaggio del panno"
       }
+    },
+    "event": {
+      "cleaning": {
+        "name": "Fine pulizia",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "finished": "Completata",
+              "stopped": "Interrotta"
+            }
+          }
+        }
+      }
     }
   },
   "exceptions": {
@@ -399,6 +416,16 @@
           "station": "Stazione di svuotamento automatico"
         }
       }
+    }
+  },
+  "issues": {
+    "experimental_model": {
+      "title": "Modello yeedi sconosciuto: {model}",
+      "description": "{name} (classe {model}) non è ancora noto all'integrazione. Funziona in modalità sperimentale, quindi alcune entità potrebbero restare non disponibili. Apri una issue su {url} con il nome del modello e la diagnostica dell'integrazione, così potrà essere aggiunto."
+    },
+    "self_hosted_no_robot": {
+      "title": "Il server locale non elenca alcun robot",
+      "description": "Il server {server} non elenca alcun robot. Un robot vi compare solo dopo essersi collegato: verifica che il suo DNS punti al server e che accetti i certificati del server (README, Self-hosted server). Poi ricarica l'integrazione."
     }
   }
 }

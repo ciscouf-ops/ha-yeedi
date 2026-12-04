@@ -57,10 +57,23 @@ module.exports = {
     }),
     data: map(),
   },
+  // Mop plate not on the robot: the water setting is dimmed.
+  vac_max_no_mop: {
+    entities: base('docked', {
+      'select.robot_water': { key: 'water_amount', state: 'low', attributes: { options: ['low', 'medium', 'high', 'ultrahigh'] } },
+      'binary_sensor.robot_mop': { key: 'water_mop_attached', state: 'off' },
+    }),
+    data: map(),
+  },
   // Paused on a job of two rooms that the robot reports (issue #9).
   vac2_paused: {
     entities: base('paused', {}),
     data: map({ state: 'paused', job: { kind: 'spotArea', rooms: [1, 3], zones: [], paused: true } }),
+  },
+  // Sent back to its dock in the middle of a job: docked, the job still paused.
+  vac2_docked_paused: {
+    entities: base('docked', {}),
+    data: map({ state: 'docked', job: { kind: 'spotArea', rooms: [1, 3], zones: [], paused: true } }),
   },
   hybrid: {
     entities: base('docked', {}),

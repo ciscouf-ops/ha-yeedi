@@ -55,7 +55,8 @@
       "invalid_auth": "Nieprawidłowe uwierzytelnienie",
       "invalid_verification_code": "Nieprawidłowy kod weryfikacyjny",
       "unknown": "Nieoczekiwany błąd",
-      "invalid_url": "Adres własnego serwera jest nieprawidłowy. Podaj pełny adres, np. http://192.168.1.10:8007 lub mqtts://192.168.1.10:8883."
+      "invalid_url": "Adres własnego serwera jest nieprawidłowy. Podaj pełny adres, np. http://192.168.1.10:8007 lub mqtts://192.168.1.10:8883.",
+      "no_robot": "Serwer lokalny nie widzi żadnego robota. Robot musi najpierw się z nim połączyć: sprawdź jego DNS i certyfikaty (README, Self-hosted server), uruchom robota ponownie i spróbuj jeszcze raz."
     },
     "abort": {
       "already_configured": "Konto jest już skonfigurowane",
@@ -69,6 +70,9 @@
       },
       "dirty_water_full": {
         "name": "Zbiornik brudnej wody pełny"
+      },
+      "water_mop_attached": {
+        "name": "Mop założony"
       }
     },
     "select": {
@@ -332,6 +336,19 @@
       "mop_auto_wash_frequency": {
         "name": "Odstęp mycia mopa"
       }
+    },
+    "event": {
+      "cleaning": {
+        "name": "Koniec sprzątania",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "finished": "Zakończone",
+              "stopped": "Przerwane"
+            }
+          }
+        }
+      }
     }
   },
   "exceptions": {
@@ -399,6 +416,16 @@
           "station": "Stacja automatycznego opróżniania"
         }
       }
+    }
+  },
+  "issues": {
+    "experimental_model": {
+      "title": "Nieznany model yeedi: {model}",
+      "description": "{name} (klasa {model}) nie jest jeszcze znany integracji. Działa w trybie eksperymentalnym, więc niektóre encje mogą pozostać niedostępne. Otwórz zgłoszenie na {url} z nazwą modelu i diagnostyką integracji, aby można go było dodać."
+    },
+    "self_hosted_no_robot": {
+      "title": "Serwer lokalny nie widzi żadnego robota",
+      "description": "Serwer {server} nie widzi żadnego robota. Robot pojawia się tam dopiero po połączeniu z nim: sprawdź, czy jego DNS wskazuje na serwer i czy akceptuje certyfikaty serwera (README, Self-hosted server). Następnie przeładuj integrację."
     }
   }
 }

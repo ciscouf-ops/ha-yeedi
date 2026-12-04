@@ -55,7 +55,8 @@
       "invalid_auth": "Credenciales no válidas",
       "invalid_verification_code": "Código de verificación no válido",
       "unknown": "Error inesperado",
-      "invalid_url": "La dirección del servidor propio no es válida. Usa una dirección completa, p. ej. http://192.168.1.10:8007 o mqtts://192.168.1.10:8883."
+      "invalid_url": "La dirección del servidor propio no es válida. Usa una dirección completa, p. ej. http://192.168.1.10:8007 o mqtts://192.168.1.10:8883.",
+      "no_robot": "El servidor local no muestra ningún robot. El robot debe conectarse a él primero: comprueba su DNS y los certificados (README, Self-hosted server), reinicia el robot y vuelve a intentarlo."
     },
     "abort": {
       "already_configured": "Esta cuenta ya está configurada",
@@ -69,6 +70,9 @@
       },
       "dirty_water_full": {
         "name": "Depósito de agua sucia lleno"
+      },
+      "water_mop_attached": {
+        "name": "Mopa instalada"
       }
     },
     "select": {
@@ -332,6 +336,19 @@
       "mop_auto_wash_frequency": {
         "name": "Intervalo de lavado de la mopa"
       }
+    },
+    "event": {
+      "cleaning": {
+        "name": "Fin de la limpieza",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "finished": "Terminada",
+              "stopped": "Interrumpida"
+            }
+          }
+        }
+      }
     }
   },
   "exceptions": {
@@ -399,6 +416,16 @@
           "station": "Estación de autovaciado"
         }
       }
+    }
+  },
+  "issues": {
+    "experimental_model": {
+      "title": "Modelo yeedi desconocido: {model}",
+      "description": "{name} (clase {model}) aún no es conocido por la integración. Funciona en modo experimental, por lo que algunas entidades pueden quedar no disponibles. Abre una issue en {url} con el nombre del modelo y los diagnósticos de la integración para que se pueda añadir."
+    },
+    "self_hosted_no_robot": {
+      "title": "El servidor local no muestra ningún robot",
+      "description": "El servidor {server} no muestra ningún robot. Un robot solo aparece allí una vez conectado a él: comprueba que su DNS apunta al servidor y que acepta los certificados del servidor (README, Self-hosted server). Después, recarga la integración."
     }
   }
 }

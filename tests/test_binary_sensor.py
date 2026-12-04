@@ -43,3 +43,20 @@ async def test_follow_the_errors() -> None:
     assert (clean.is_on, dirty.is_on) == (True, True)
     await device.events.emit(ErrorEvent(0, "NoError: Robot is operational"))
     assert (clean.is_on, dirty.is_on) == (False, False)
+
+
+async def test_mop_attached() -> None:
+    """The vac max reports its mop plate (getWaterInfo "enable"); the card dims water."""
+    from deebot_client.events.water_info import MopAttachedEvent
+
+    register_yeedi_models()
+    device = FakeDevice(capabilities=dc_hardware._DEVICES["04z443"].capabilities)  # noqa: SLF001
+    (mop,) = get_supported_entities(
+        [device], binary_sensor.YeediMopAttachedBinarySensor, (binary_sensor.MOP_ATTACHED,)
+    )
+    _ready(mop)
+    await mop.async_added_to_hass()
+    await device.events.emit(MopAttachedEvent(False))
+    assert mop.is_on is False
+    await device.events.emit(MopAttachedEvent(True))
+    assert mop.is_on is True

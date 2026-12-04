@@ -14,11 +14,13 @@ after every ``getMapInfo_V2``. ``OnYeediMapInfoV2`` reads them.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import partial
 import json
 import logging
 import re
 from typing import TYPE_CHECKING, Any
 
+from deebot_client.command import Command as _Command
 from deebot_client.commands import StationAction as _StationAction
 from deebot_client.commands.json import station_action
 from deebot_client.commands.json.clean import (
@@ -257,9 +259,24 @@ class _WithFallback:
             and _not_supported(response, self._FALLBACK_CODES)
             and (fallback := self._fallback()) is not None
         ):
+            if getattr(self, "_as_sent", False):
+                as_sent(fallback)  # type: ignore[arg-type]
             # SUCCESS so that deebot-client runs the requested command.
             return HandlingResult(HandlingState.SUCCESS, requested_commands=[fallback])
         return result
+
+
+def as_sent[C: Clean](command: C) -> C:
+    """The cleaning command with its action kept as given (fallbacks included).
+
+    deebot-client swaps the action from the robot's last state: ``resume`` becomes
+    ``start`` when the robot is not paused. A robot sent back to its dock in the middle
+    of a job keeps it paused while it reports being docked, and only ``resume`` carries
+    on with it.
+    """
+    command._execute = partial(_Command._execute, command)  # type: ignore[method-assign]
+    command._as_sent = True  # type: ignore[attr-defined]
+    return command
 
 
 class StationActionOrEmptyDustbin(_WithFallback, station_action.StationAction):
@@ -301,7 +318,34 @@ class _CleanArea(_NewJob, CleanArea):
     """``clean`` area cleaning, as a new job."""
 
 
-class _CleanAreaV2(_NewJob, CleanAreaV2):
+class _Passes:
+    """Mixin for the ``clean_V2`` area cleanings: two passes sent as ``count``.
+
+    deebot-client leaves the number of passes out of ``spotArea`` and ``customArea``
+    (the robot then cleans once); the app sends it as ``count``. Only added for more
+    than one pass, so a single pass is sent as before.
+    """
+
+    def __init__(
+        self, mode: CleanMode, area: list[int | float], cleanings: int = 1
+    ) -> None:
+        self._passes = cleanings  # read by _get_args, during super().__init__
+        super().__init__(mode, area, cleanings)  # type: ignore[call-arg]
+
+    def _get_args(self, action: CleanAction) -> dict[str, Any]:
+        args = super()._get_args(action)  # type: ignore[misc]
+        content = args.get("content")
+        if (
+            action is CleanAction.START
+            and isinstance(content, dict)
+            and content.get("type") in ("spotArea", "customArea")
+            and getattr(self, "_passes", 1) > 1
+        ):
+            content["count"] = self._passes
+        return args
+
+
+class _CleanAreaV2(_NewJob, _Passes, CleanAreaV2):
     """``clean_V2`` area cleaning, as a new job."""
 
 
@@ -372,7 +416,7 @@ class CleanV2OrClean(_WithFallback, CleanV2):
         return _BareCleanV2OrClean(self._action)
 
 
-class CleanAreaV2OrCleanArea(_NewJob, _WithFallback, CleanAreaV2):
+class CleanAreaV2OrCleanArea(_NewJob, _Passes, _WithFallback, CleanAreaV2):
     """Area cleaning with ``clean_V2`` first, or with ``clean``."""
 
     def __init__(
@@ -391,7 +435,7 @@ class RoomsFreeCleanV2OrCleanArea(CleanAreaV2OrCleanArea):
     The yeedi vac 2 pro (issue #9) accepts ``clean_V2`` with ``spotArea`` and cleans the
     whole house. Recent robots take the rooms as ``freeClean`` with one ``1,<room id>``
     pair per room, joined with ``;`` and cleaned in that order, as the app sends them
-    (DeebotUniverse/client.py#1965). The number of passes follows the robot setting.
+    (DeebotUniverse/client.py#1965). The number of passes comes first in each pair.
     """
 
     def _get_args(self, action: CleanAction) -> dict[str, Any]:
@@ -399,8 +443,10 @@ class RoomsFreeCleanV2OrCleanArea(CleanAreaV2OrCleanArea):
         content = args.get("content", {})
         if content.get("type") == "spotArea":
             rooms = [r for r in str(content.get("value", "")).split(",") if r]
+            passes = getattr(self, "_passes", 1)
+            content.pop("count", None)
             content["type"] = "freeClean"
-            content["value"] = ";".join(f"1,{room}" for room in rooms)
+            content["value"] = ";".join(f"{passes},{room}" for room in rooms)
         return args
 
 

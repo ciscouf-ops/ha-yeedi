@@ -55,7 +55,8 @@
       "invalid_auth": "Ungültige Anmeldedaten",
       "invalid_verification_code": "Ungültiger Bestätigungscode",
       "unknown": "Unerwarteter Fehler",
-      "invalid_url": "Die Adresse des eigenen Servers ist ungültig. Bitte eine vollständige Adresse angeben, z. B. http://192.168.1.10:8007 oder mqtts://192.168.1.10:8883."
+      "invalid_url": "Die Adresse des eigenen Servers ist ungültig. Bitte eine vollständige Adresse angeben, z. B. http://192.168.1.10:8007 oder mqtts://192.168.1.10:8883.",
+      "no_robot": "Der lokale Server führt keinen Roboter. Der Roboter muss sich zuerst mit ihm verbinden: Prüfe sein DNS und die Zertifikate (README, Self-hosted server), starte den Roboter neu und versuche es erneut."
     },
     "abort": {
       "already_configured": "Dieses Konto ist bereits eingerichtet",
@@ -69,6 +70,9 @@
       },
       "dirty_water_full": {
         "name": "Schmutzwassertank voll"
+      },
+      "water_mop_attached": {
+        "name": "Wischmopp angebracht"
       }
     },
     "select": {
@@ -332,6 +336,19 @@
       "mop_auto_wash_frequency": {
         "name": "Wischmopp-Waschintervall"
       }
+    },
+    "event": {
+      "cleaning": {
+        "name": "Reinigung beendet",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "finished": "Abgeschlossen",
+              "stopped": "Unterbrochen"
+            }
+          }
+        }
+      }
     }
   },
   "exceptions": {
@@ -399,6 +416,16 @@
           "station": "Absaugstation"
         }
       }
+    }
+  },
+  "issues": {
+    "experimental_model": {
+      "title": "Unbekanntes yeedi-Modell: {model}",
+      "description": "{name} (Klasse {model}) ist der Integration noch nicht bekannt. Es läuft im experimentellen Modus, manche Entitäten können daher nicht verfügbar bleiben. Bitte eröffne ein Issue unter {url} mit dem Modellnamen und den Diagnosedaten der Integration, damit es hinzugefügt werden kann."
+    },
+    "self_hosted_no_robot": {
+      "title": "Der lokale Server führt keinen Roboter",
+      "description": "Der Server {server} führt keinen Roboter. Ein Roboter erscheint dort erst, wenn er sich mit ihm verbunden hat: Prüfe, dass sein DNS auf den Server zeigt und dass er die Zertifikate des Servers akzeptiert (README, Self-hosted server). Lade danach die Integration neu."
     }
   }
 }

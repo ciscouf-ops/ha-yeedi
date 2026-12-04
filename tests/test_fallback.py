@@ -126,3 +126,22 @@ def test_custom_area_refused_falls_back_to_clean() -> None:
     area = SpotAreaOrFreeCleanV2(CleanMode.CUSTOM_AREA, [0, 0, 100, 100], 1)
     (fallback,) = area._handle_response(FakeEventBus(), NOT_SUPPORTED).requested_commands
     assert fallback.NAME == "clean"
+
+
+def test_two_passes_reach_every_robot_family() -> None:
+    """The card's x2: count on clean_V2 (as the app sends it), in each freeClean pair."""
+    from custom_components.yeedi.commands import PlanSpotAreaV2
+
+    one = SpotAreaOrFreeCleanV2(CleanMode.SPOT_AREA, [6, 7], 1)
+    assert "count" not in one._args["content"]  # a single pass is sent as before
+    two = SpotAreaOrFreeCleanV2(CleanMode.SPOT_AREA, [6, 7], 2)
+    assert two._args["content"]["count"] == 2
+    (free,) = two._handle_response(FakeEventBus(), UNKNOWN_TYPE).requested_commands
+    assert free._args["content"] == {"type": "freeClean", "value": "2,6;2,7"}
+    zone = SpotAreaOrFreeCleanV2(CleanMode.CUSTOM_AREA, [0, 0, 1000, 1000], 2)
+    assert zone._args["content"]["count"] == 2
+    assert PlanSpotAreaV2(CleanMode.SPOT_AREA, [6], 2)._args["content"]["count"] == 2
+    old = CleanAreaOrCleanAreaV2(CleanMode.SPOT_AREA, [6], 2)
+    assert old._args["count"] == 2
+    (v2,) = old._handle_response(FakeEventBus(), NOT_SUPPORTED).requested_commands
+    assert v2._args["content"]["count"] == 2

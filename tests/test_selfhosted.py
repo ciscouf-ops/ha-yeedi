@@ -5,6 +5,7 @@ from __future__ import annotations
 import ssl
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from deebot_client.api_client import Devices
 from deebot_client.mqtt_client import create_mqtt_config
 import pytest
 
@@ -69,6 +70,14 @@ async def _run_flow(hass: HomeAssistant, user_input: dict):
     return await flow.async_step_user(dict(user_input))
 
 
+ROBOT = {"did": "d1", "class": "04z443", "resource": "r", "name": "SN", "nick": "yeedi", "company": "eco-ng"}
+
+
+def _robots(*listed: dict) -> AsyncMock:
+    """ApiClient.get_devices answering the robots a local server lists."""
+    return AsyncMock(return_value=Devices([], [], list(listed)))
+
+
 async def test_flow_passes_the_self_hosted_addresses(hass: HomeAssistant) -> None:
     mqtt = MagicMock()
     mqtt.return_value.verify_config = AsyncMock()
@@ -77,6 +86,7 @@ async def test_flow_passes_the_self_hosted_addresses(hass: HomeAssistant) -> Non
         patch("custom_components.yeedi.config_flow.create_yeedi_rest_config") as rest_config,
         patch("custom_components.yeedi.config_flow.create_mqtt_config") as mqtt_config,
         patch("custom_components.yeedi.config_flow.MqttClient", mqtt),
+        patch("custom_components.yeedi.config_flow.ApiClient.get_devices", _robots(ROBOT)),
     ):
         result = await _run_flow(hass, {**ACCOUNT, **SELF_HOSTED})
 
@@ -203,3 +213,23 @@ def test_plain_mqtt_gets_no_tls() -> None:
     assert "ssl_context" not in kwargs
     config = create_mqtt_config(device_id="ABCD1234", country="FR", **kwargs)
     assert (config.port, config.ssl_context) == (1883, None)
+
+
+@pytest.mark.parametrize(("listed", "error"), [((), "no_robot"), ((ROBOT,), None)])
+async def test_local_server_must_list_a_robot(hass: HomeAssistant, listed, error) -> None:
+    """Without a robot on the server the integration would be set up empty."""
+    mqtt = MagicMock()
+    mqtt.return_value.verify_config = AsyncMock()
+    with (
+        patch("custom_components.yeedi.config_flow.YeediAuthenticator", return_value=_authenticator()),
+        patch("custom_components.yeedi.config_flow.create_yeedi_rest_config"),
+        patch("custom_components.yeedi.config_flow.create_mqtt_config"),
+        patch("custom_components.yeedi.config_flow.MqttClient", mqtt),
+        patch("custom_components.yeedi.config_flow.ApiClient.get_devices", _robots(*listed)),
+    ):
+        result = await _run_flow(hass, {**ACCOUNT, **SELF_HOSTED})
+    if error:
+        assert result["type"] is FlowResultType.FORM
+        assert result["errors"] == {"base": error}
+    else:
+        assert result["type"] is FlowResultType.CREATE_ENTRY

@@ -99,6 +99,19 @@
       "last_cleaning": {
         "default": "mdi:history"
       }
+    },
+    "binary_sensor": {
+      "water_mop_attached": {
+        "default": "mdi:water-off-outline",
+        "state": {
+          "on": "mdi:water"
+        }
+      }
+    },
+    "event": {
+      "cleaning": {
+        "default": "mdi:robot-vacuum"
+      }
     }
   },
   "services": {

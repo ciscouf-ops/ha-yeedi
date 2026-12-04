@@ -34,11 +34,16 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
-from homeassistant.helpers import aiohttp_client, device_registry as dr
+from homeassistant.helpers import (
+    aiohttp_client,
+    device_registry as dr,
+    issue_registry as ir,
+)
 
 from .auth import YeediAuthenticator, create_yeedi_rest_config
 from .const import CONF_ACCOUNT_CREDENTIALS, DOMAIN
 from .device import YeediDevice
+from .robot_log import RobotLog
 from .selfhosted import mqtt_kwargs, rest_url
 from .hardware import experimental_device_info, register_yeedi_models
 from .map_data import YeediMapData
@@ -47,6 +52,13 @@ from .suction import YeediSuction
 _LOGGER = logging.getLogger(__name__)
 
 type YeediConfigEntry = ConfigEntry[YeediController]
+
+ISSUES_URL = "https://github.com/ciscouf-ops/ha-yeedi/issues"
+
+
+def no_robot_issue_id(entry_id: str) -> str:
+    """Repair issue of a local server that lists no robot, one per config entry."""
+    return f"self_hosted_no_robot_{entry_id}"
 
 
 class YeediController:
@@ -67,6 +79,8 @@ class YeediController:
 
         register_yeedi_models()
 
+        # The last exchanges with each robot, for the diagnostics.
+        self.robot_log = RobotLog()
         self._authenticator = YeediAuthenticator(
             create_yeedi_rest_config(
                 aiohttp_client.async_get_clientsession(hass),
@@ -81,6 +95,7 @@ class YeediController:
                 if (account := config.get(CONF_ACCOUNT_CREDENTIALS))
                 else None
             ),
+            robot_log=self.robot_log,
         )
         self._unsubscribe_account_credentials = (
             self._authenticator.subscribe_account_credentials(
@@ -105,6 +120,31 @@ class YeediController:
             experimental = [
                 d for d in devices.not_supported if d.get("company") == "eco-ng"
             ]
+            # Settings > Repairs: a model in experimental mode, until it is known.
+            for info in devices.mqtt:
+                ir.async_delete_issue(
+                    self._hass, DOMAIN, f"experimental_model_{info.api.get('class')}"
+                )
+            for device_config in experimental:
+                class_ = str(device_config.get("class"))
+                ir.async_create_issue(
+                    self._hass,
+                    DOMAIN,
+                    f"experimental_model_{class_}",
+                    is_fixable=False,
+                    learn_more_url=ISSUES_URL,
+                    severity=ir.IssueSeverity.WARNING,
+                    translation_key="experimental_model",
+                    translation_placeholders={
+                        "model": class_,
+                        "name": str(
+                            device_config.get("nick")
+                            or device_config.get("deviceName")
+                            or class_
+                        ),
+                        "url": ISSUES_URL,
+                    },
+                )
             for device_config in experimental:
                 _LOGGER.warning(
                     "Robot %s (class %s) is not known yet: it is set up in experimental"
@@ -121,7 +161,8 @@ class YeediController:
             if mqtt_infos:
                 mqtt = await self._get_mqtt_client()
                 mqtt_devices = [
-                    YeediDevice(info, self._authenticator) for info in mqtt_infos
+                    YeediDevice(info, self._authenticator, self.robot_log)
+                    for info in mqtt_infos
                 ]
                 async with asyncio.TaskGroup() as tg:
 
@@ -153,15 +194,27 @@ class YeediController:
                         translation_domain=DOMAIN, translation_key="setup_error"
                     )
 
-            if not mqtt_infos and not devices.xmpp and not devices.not_supported:
-                if self._self_hosted:
-                    _LOGGER.warning(
-                        "The local server lists no robot. A robot shows up there once it"
-                        " has connected to it: check that its DNS points to the server and"
-                        " that it accepts the server's certificates (see the README,"
-                        " Self-hosted server). Then reload the integration."
-                    )
-                else:
+            no_robot = not mqtt_infos and not devices.xmpp and not devices.not_supported
+            issue_id = no_robot_issue_id(self._entry.entry_id)
+            if no_robot and self._self_hosted:
+                _LOGGER.warning(
+                    "The local server lists no robot. A robot shows up there once it"
+                    " has connected to it: check that its DNS points to the server and"
+                    " that it accepts the server's certificates (see the README,"
+                    " Self-hosted server). Then reload the integration."
+                )
+                ir.async_create_issue(
+                    self._hass,
+                    DOMAIN,
+                    issue_id,
+                    is_fixable=False,
+                    severity=ir.IssueSeverity.WARNING,
+                    translation_key="self_hosted_no_robot",
+                    translation_placeholders={"server": str(rest_url(self._entry.data))},
+                )
+            else:
+                ir.async_delete_issue(self._hass, DOMAIN, issue_id)
+                if no_robot:
                     _LOGGER.warning("No robot found in the yeedi account")
 
             for device_config in devices.xmpp + [

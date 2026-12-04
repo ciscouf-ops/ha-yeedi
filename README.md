@@ -52,12 +52,14 @@ yeedi is an Ecovacs brand: the robots speak the same protocol as the Deebots, bu
 - Actions **`yeedi.clean_rooms`** (by room number *or name*) and **`yeedi.clean_zone`** (a rectangle in metres), plus `vacuum.send_command` with `spot_area` / `custom_area`
 - Sensors: battery, **problem** (what is wrong, in words: stuck, brush tangled, dustbin full, dock not found…, with the robot code as an attribute), error code, area and duration of the last cleaning, totals, consumables (main brush, filter, side brush, and dust bag and mop pad on the robots that report them)
 - **Last cleaning** sensor: when the last cleaning ended, with its duration, area, the rooms in the order they were cleaned and whether it finished on the dock; the last 10 cleanings are in its `history` attribute. Recorded by ha-yeedi from the moment you install this version.
+- **Cleaning ended** event: fires `finished` (back on the dock) or `stopped`, with the same details, for a notification at the end of a cleaning (trigger on the state of the event entity)
 - Mop-washing stations (M16 Infinity, M12 Pro+): "Wash the mop" and "Dry the mop" buttons, and "Clean water tank empty" and "Dirty water tank full" problem sensors. The station measures no water level, it only reports these as errors.
 - During a cleaning: **current room**, **remaining time** and **estimated end** sensors, learned from the time the robot spent in each room on previous cleanings (the map card shows them under the controls, with a progress bar)
 - Selects: **suction power** (Standard / Max / Max+ / mop only), **water flow level**, **cleaning mode** (vacuum, mop, both, mop after vacuum; recent models), **active map** (robots that keep one map per floor)
 - Switches: **continuous cleaning**, **carpet boost**, **advanced mode**, and on the robots that have them **child lock**, **obstacle avoidance (TrueDetect)**, **voice assistant**, **edge cleaning**, **multiple maps**…; numbers: **volume**, and on recent models **passes per cleaning** and **mop wash interval**. Each robot only gets the settings its model declares. A do-not-disturb schedule is not available: deebot-client does not support it yet.
 - Buttons: **relocate**, **reset** of each consumable counter, **clear the map** (disabled by default; ⚠️ it deletes the map on the robot, so in the yeedi app too, and you have to map your home again); with the *auto-empty station* option (integration → Configure): **empty the dustbin** button and **auto-empty** select
-- **Map card included**: rooms, dock, robot and trace of the current cleaning, room selection by tapping the map (numbered in the order they will be cleaned, also during a cleaning, the current room in colour), zone cleaning by drawing a rectangle, no-mop zones and virtual walls, recent cleanings (optional)
+- **Map card included**: rooms, dock, robot and trace of the current cleaning, room selection by tapping the map (numbered in the order they will be cleaned, also during a cleaning, the current room in colour), zone cleaning by drawing a rectangle, **x2** to clean them twice, no-mop zones and virtual walls, recent cleanings (optional)
+- Diagnostics with the last exchanges with each robot (what it was sent and answered), and **Settings > Repairs** notices for an unknown model
 
 ## Installation
 
@@ -187,7 +189,7 @@ While the robot cleans, or is paused, the map shows the rooms (in their order) o
 
 Room names come, in this order, from `room_names`, from the Home Assistant area each room is associated with (vacuum entity settings → segments), and from the robot.
 
-Tap rooms to choose them (the numbers give the cleaning order), then **Clean**. With no room chosen, **Clean** starts a full cleaning. The trace is drawn from the positions the robot reports while it cleans, as a band the width of the robot. The robot only sends its outlines as coarse staircases: the card absorbs steps shorter than 22 cm and keeps the angles straight.
+Tap rooms to choose them (the numbers give the cleaning order), then **Clean**; **x2** cleans them twice. With no room chosen, **Clean** starts a full cleaning. After a tap the button stays grey until the robot reports its new state. The trace is drawn from the positions the robot reports while it cleans, as a band the width of the robot. The robot only sends its outlines as coarse staircases: the card absorbs steps shorter than 22 cm and keeps the angles straight.
 
 **Zone** switches the map to zone mode: draw a rectangle on the plan, then **Clean the zone** (the robot's `custom_area` command). The robot cleans a zone in strips of about 30 cm and does a thinner rectangle in a single straight line, so the card and `yeedi.clean_zone` widen each side to at least 1 m (around what you drew), as the yeedi app does. No-mop zones and virtual walls set in the yeedi app are drawn in red; the robot applies them whatever you start from Home Assistant.
 
@@ -197,7 +199,7 @@ yeedi robots only send the outline of their rooms now and then, mostly while cle
 
 - Only the yeedi vac max, the yeedi vac station, the yeedi M16 Infinity, the yeedi M12 Pro+ and the yeedi 2 hybrid have been tested. Other models may expose different settings or report their map differently.
 - Room names are the generic ones reported by the robot (Living room, Bedroom…). Custom names from the yeedi app are not available through the cloud API.
-- No map image (walls and floor) as in the yeedi app: the card draws the outline of the rooms reported by the robot.
+- No map image (walls and floor) as in the yeedi app: the card draws the outline of the rooms reported by the robot. The robot cuts the outline of a large room at about 2048 characters; such a room is rebuilt from the robot's map image when it can be, else closed with a right angle (#5).
 - The remaining time is an estimate: it starts from the room areas (1.2 min/m²) and improves with each cleaning, as the integration learns how long each room takes. A zone cleaning has no estimate.
 - The robot does not report the mop-only setting: the integration keeps the last one set from Home Assistant. Changing the suction level in the yeedi app turns mop only off in Home Assistant.
 - The account must not require a device verification e-mail more than once; if yeedi asks for a code, the flow will prompt for it.
@@ -208,6 +210,8 @@ yeedi robots only send the outline of their rooms now and then, mostly while cle
 - **No "Empty the dustbin" button / auto-empty setting**: the station is optional on several models, so these entities are created only when you turn on *Auto-empty station* in the integration's options (Settings → Integrations → yeedi → Configure).
 
 **No robot found after signing in.** Check that the robot shows up in the yeedi app with the same account and country. Robots the integration does not know yet are logged at startup (`Robot … is not supported yet`): open an issue with that log line.
+
+**Reporting a problem.** Settings → Devices & services → yeedi → ⋮ → *Download diagnostics*, and attach the file to the issue. It holds the last exchanges with the robot (what it was sent, what it answered), which is often enough without a debug log. Your e-mail, the robot identifiers and network details are removed, and the map holds no coordinates.
 
 **yeedi asks for a verification code.** New locations trigger an e-mail with a code; the setup flow prompts for it. If the code is refused, request a new one from the flow rather than reusing an old e-mail.
 

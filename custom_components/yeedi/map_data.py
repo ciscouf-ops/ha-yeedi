@@ -19,15 +19,20 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
+import hashlib
+import json
 import logging
 import re
 import time
 from typing import Any
+import zlib
 
 from deebot_client.device import Device
 from deebot_client.events import (
     CachedMapInfoEvent,
+    MajorMapEvent,
     MapSetType,
+    MinorMapEvent,
     MapSubsetEvent,
     PositionsEvent,
     RoomsEvent,
@@ -41,6 +46,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.storage import Store
 
 from .commands import CleanJobEvent, _cut_short, _room_outlines
+from .room_rebuild import NOT_IN_USE_CRC32, piece_pixels, rebuild_rooms
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -52,6 +58,9 @@ _NOTIFY_DELAY = 0.5  # seconds, to group bursts of events
 _MOVING = (State.CLEANING, State.RETURNING)
 _ROOMS_RETRY_DELAYS = (0, 45, 150, 400)  # seconds after a cleaning starts
 _STORAGE_VERSION = 1
+# Rooms cut short that a right angle cannot close are rebuilt from the map image (#5).
+_PIXELS_EVERY = 900.0  # seconds between two requests of the map image
+_REBUILD_DELAY = 3.0  # seconds after the last piece of the image, before rebuilding
 # Progress and estimated end of a cleaning (see ``estimate``).
 _MAX_POSITION_GAP = 20.0  # seconds: a longer silence is not counted as time in a room
 _DEFAULT_RATE = 1.2  # min/m² before anything is learned (a first-pass robot)
@@ -72,6 +81,11 @@ def _parse_outline(coordinates: str | None) -> list[list[float]]:
 
 def _room_outline(coordinates: str | None) -> list[list[float]]:
     return _close_outline(_parse_outline(coordinates))
+
+
+def _raw_key(points: list[list[float]]) -> str:
+    """Short fingerprint of an outline as the robot sent it."""
+    return hashlib.sha1(json.dumps(points).encode(), usedforsecurity=False).hexdigest()[:16]
 
 
 def _close_outline(points: list[list[float]]) -> list[list[float]]:
@@ -198,6 +212,12 @@ class YeediMapData:
         # home, [] = a zone: no room estimate), the room the robot is in, the time
         # spent in each room and the order they were entered.
         self._plan: list[int] | None = None
+        # Map image pieces (pixels, crc32) to rebuild the rooms the robot cut short.
+        self._pieces: dict[int, bytes] = {}
+        self._piece_crc: dict[int, int] = {}
+        self._pixels_asked: float | None = None
+        self._rebuild_handle: asyncio.TimerHandle | None = None
+        self._rebuild_task: asyncio.Task | None = None
         # The job the robot reports (rooms, zones), shown by the card; None without one.
         self._job: CleanJobEvent | None = None
         self._room_id: int | None = None
@@ -213,6 +233,7 @@ class YeediMapData:
         self._area: float | None = None  # m2 cleaned so far (robot statistics)
         self._recorded: float | None = None  # start of the last cleaning written
         self._listeners: list[Callable[[], None]] = []
+        self._cleaning_listeners: list[Callable[[dict[str, Any]], None]] = []
         self._unsubscribers: list[Callable[[], None]] = []
         self._notify_handle: asyncio.TimerHandle | None = None
         self._poll_task: asyncio.Task | None = None
@@ -250,6 +271,8 @@ class YeediMapData:
                     "id": room_id,
                     "name": room.get("name", ""),
                     "outline": _close_outline(room.get("outline") or []),
+                    # Rebuilt from the map image: from which cut outline of the robot.
+                    "rebuilt_from": room.get("rebuilt_from"),
                 }
             for key, value in (saved.get("durations") or {}).items():
                 try:
@@ -271,6 +294,12 @@ class YeediMapData:
             events.subscribe(StatsEvent, self._on_stats),
             events.subscribe(CleanJobEvent, self._on_job),
         ]
+        map_caps = self._device.capabilities.map
+        if map_caps is not None and map_caps.major is not None and map_caps.minor is not None:
+            self._unsubscribers += [
+                events.subscribe(MajorMapEvent, self._on_major_map),
+                events.subscribe(MinorMapEvent, self._on_minor_map),
+            ]
 
     def stop(self) -> None:
         """Unsubscribe from everything (a pending save is written with a short delay)."""
@@ -283,6 +312,10 @@ class YeediMapData:
             self._poll_task.cancel()
         if self._rooms_task is not None:
             self._rooms_task.cancel()
+        if self._rebuild_handle is not None:
+            self._rebuild_handle.cancel()
+        if self._rebuild_task is not None:
+            self._rebuild_task.cancel()
         if self._save_handle is not None:
             self._save_handle.cancel()
             self._save_now()
@@ -313,10 +346,8 @@ class YeediMapData:
             seen.add(room.id)
             entry = self._rooms.setdefault(room.id, {"id": room.id, "outline": []})
             entry["name"] = room.name
-            if outline := _room_outline(getattr(room, "coordinates", "")):
-                if outline != entry["outline"]:
-                    entry["outline"] = outline
-                    self._schedule_save()
+            if self._set_outline(entry, getattr(room, "coordinates", "")):
+                self._schedule_save()
         for room_id in set(self._rooms) - seen:
             self._rooms.pop(room_id)
             self._schedule_save()
@@ -353,11 +384,137 @@ class YeediMapData:
         entry = self._rooms.setdefault(event.id, {"id": event.id, "outline": []})
         if event.name:
             entry.setdefault("name", event.name)
-        if outline := _room_outline(event.coordinates):
-            if outline != entry["outline"]:
-                entry["outline"] = outline
-                self._schedule_save()
+        if self._set_outline(entry, event.coordinates):
+            self._schedule_save()
         self._schedule_notify()
+
+    def _set_outline(self, entry: dict[str, Any], coordinates: str | None) -> bool:
+        """Take an outline the robot sent; True if the room's outline changed.
+
+        A room cut short (#5) is closed with a right angle when it can be, until the
+        map image rebuilds it (``_rebuild``): a right angle is a guess, wrong for an
+        L-shaped room. An outline rebuilt from the same cut one is kept: the robot sends
+        the same cut outline at every cleaning.
+        """
+        raw = _parse_outline(coordinates)
+        if not raw:
+            return False
+        outline = _close_outline(raw)
+        cut = _cut_short(raw)
+        key = _raw_key(raw)
+        entry["raw"], entry["cut"] = raw, cut
+        if cut and entry.get("rebuilt_from") == key and entry.get("outline"):
+            return False
+        if entry.get("rebuilt_from") not in (None, key):
+            entry["rebuilt_from"] = None  # the robot's map changed: rebuild again
+        if cut:
+            self._ask_pixels()
+        if outline != entry.get("outline"):
+            entry["outline"] = outline
+            return True
+        return False
+
+    # ------------------------------------------------------- rooms cut short (#5)
+
+    def _cut_rooms(self) -> dict[int, list[list[float]]]:
+        """Rooms still cut short (not rebuilt), with the outline the robot sent."""
+        return {
+            room_id: room["raw"]
+            for room_id, room in self._rooms.items()
+            if room.get("cut") and room.get("raw") and not room.get("rebuilt_from")
+        }
+
+    def _ask_pixels(self) -> None:
+        """Ask for the map image, to rebuild the rooms cut short (now and then)."""
+        map_caps = self._device.capabilities.map
+        if map_caps is None or map_caps.major is None or map_caps.minor is None:
+            return
+        now = time.monotonic()
+        if self._pixels_asked is not None and now - self._pixels_asked < _PIXELS_EVERY:
+            return
+        self._pixels_asked = now
+        _LOGGER.debug("Room outline cut short: asking for the map image")
+        self._device.events.request_refresh(MajorMapEvent)
+
+    async def _on_major_map(self, event: MajorMapEvent) -> None:
+        """Which pieces of the map image changed: fetch them, if a room needs them."""
+        if not event.requested or not self._cut_rooms():
+            return
+        map_caps = self._device.capabilities.map
+        if map_caps is None or map_caps.minor is None:
+            return
+        missing = [
+            index
+            for index, crc in enumerate(event.values)
+            if crc != NOT_IN_USE_CRC32 and self._piece_crc.get(index) != crc
+        ]
+        for index in [i for i, crc in enumerate(event.values) if crc == NOT_IN_USE_CRC32]:
+            self._pieces.pop(index, None)
+            self._piece_crc.pop(index, None)
+        for index in missing:
+            self._hass.async_create_background_task(
+                self._device.execute_command(map_caps.minor.execute(index, event.map_id)),
+                name=f"yeedi_map_piece_{index}",
+            )
+        if not missing:
+            self._schedule_rebuild()
+
+    async def _on_minor_map(self, event: MinorMapEvent) -> None:
+        pixels = piece_pixels(event.value)
+        if pixels is None:
+            return
+        self._pieces[event.index] = pixels
+        self._piece_crc[event.index] = zlib.crc32(pixels)
+        if self._cut_rooms():
+            self._schedule_rebuild()
+
+    def _schedule_rebuild(self) -> None:
+        if self._rebuild_handle is not None:
+            self._rebuild_handle.cancel()
+        self._rebuild_handle = self._hass.loop.call_later(
+            _REBUILD_DELAY, self._start_rebuild
+        )
+
+    @callback
+    def _start_rebuild(self) -> None:
+        self._rebuild_handle = None
+        if self._rebuild_task is None or self._rebuild_task.done():
+            self._rebuild_task = self._hass.async_create_background_task(
+                self._rebuild(), name="yeedi_map_rebuild"
+            )
+
+    async def _rebuild(self) -> None:
+        """Rebuild the rooms cut short from the map image, where it can tell."""
+        cut = self._cut_rooms()
+        if not cut or not self._pieces:
+            return
+        # Rooms sent whole, and the ones already rebuilt (not a right-angle guess).
+        complete = [
+            room["outline"]
+            for room_id, room in self._rooms.items()
+            if room_id not in cut and len(room["outline"]) > 2
+        ]
+        try:
+            rebuilt = await self._hass.async_add_executor_job(
+                rebuild_rooms, dict(self._pieces), cut, complete
+            )
+        except Exception:  # noqa: BLE001 - never break the map for this
+            _LOGGER.debug("Could not rebuild the rooms cut short", exc_info=True)
+            return
+        for room_id, outline in rebuilt.items():
+            room = self._rooms.get(room_id)
+            if room is None or room.get("raw") != cut[room_id]:
+                continue  # the robot sent another outline meanwhile
+            _LOGGER.debug(
+                "Room %s rebuilt from the map image (%s corners)", room_id, len(outline)
+            )
+            room["outline"] = outline
+            room["rebuilt_from"] = _raw_key(cut[room_id])
+        for room_id in set(cut) - set(rebuilt):
+            _LOGGER.debug("Room %s: the map image cannot tell its missing walls", room_id)
+        if rebuilt:
+            self._schedule_save()
+            self._schedule_notify()
 
     async def _on_state(self, event: StateEvent) -> None:
         previous, self._state = self._state, event.state
@@ -433,6 +590,13 @@ class YeediMapData:
         )
         del self._history[:-_HISTORY_SIZE]
         self._schedule_save()
+        for listener in list(self._cleaning_listeners):
+            listener(dict(self._history[-1]))
+
+    @property
+    def image_pieces(self) -> int:
+        """Pieces of the map image received (to rebuild the rooms cut short)."""
+        return len(self._pieces)
 
     @property
     def history(self) -> list[dict[str, Any]]:
@@ -618,7 +782,12 @@ class YeediMapData:
             "map_id": self._map_id,
             "dock": self._dock,
             "rooms": [
-                {"id": r["id"], "name": r.get("name", ""), "outline": r["outline"]}
+                {
+                    "id": r["id"],
+                    "name": r.get("name", ""),
+                    "outline": r["outline"],
+                    "rebuilt_from": r.get("rebuilt_from"),
+                }
                 for r in self._rooms.values()
             ],
             "walls": [{"id": i, "points": p} for i, p in self._walls.items()],
@@ -634,6 +803,19 @@ class YeediMapData:
         self._store.async_delay_save(self._to_save, 1)
 
     # ------------------------------------------------------------- listeners
+
+    @callback
+    def async_add_cleaning_listener(
+        self, listener: Callable[[dict[str, Any]], None]
+    ) -> Callable[[], None]:
+        """Call ``listener`` with each cleaning that ends (as in the history)."""
+        self._cleaning_listeners.append(listener)
+
+        def remove() -> None:
+            if listener in self._cleaning_listeners:
+                self._cleaning_listeners.remove(listener)
+
+        return remove
 
     @callback
     def async_add_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
@@ -666,7 +848,14 @@ class YeediMapData:
         return {
             "map_id": self._map_id,
             "rooms": [
-                {"id": r["id"], "name": r.get("name") or "", "outline": r["outline"]}
+                {
+                    "id": r["id"],
+                    "name": r.get("name") or "",
+                    "outline": r["outline"],
+                    # Cut short by the robot (#5), and rebuilt from the map image.
+                    "cut": bool(r.get("cut")),
+                    "rebuilt": bool(r.get("rebuilt_from")),
+                }
                 for r in sorted(self._rooms.values(), key=lambda r: r["id"])
             ],
             "walls": [{"id": i, "points": p} for i, p in sorted(self._walls.items())],

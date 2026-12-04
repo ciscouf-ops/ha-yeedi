@@ -11,18 +11,19 @@ from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import config_validation as cv, issue_registry as ir
 from homeassistant.helpers.typing import ConfigType
 
 from . import websocket_api
 from .const import DOMAIN
-from .controller import YeediConfigEntry, YeediController
+from .controller import YeediConfigEntry, YeediController, no_robot_issue_id
 
 _LOGGER = logging.getLogger(__name__)
 
 PLATFORMS = [
     Platform.BINARY_SENSOR,
     Platform.BUTTON,
+    Platform.EVENT,
     Platform.NUMBER,
     Platform.SELECT,
     Platform.SENSOR,
@@ -71,6 +72,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: YeediConfigEntry) -> boo
 async def async_unload_entry(hass: HomeAssistant, entry: YeediConfigEntry) -> bool:
     """Unload a Yeedi account."""
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: YeediConfigEntry) -> None:
+    """Forget the repair issue that belonged to this account."""
+    ir.async_delete_issue(hass, DOMAIN, no_robot_issue_id(entry.entry_id))
 
 
 async def _async_options_updated(hass: HomeAssistant, entry: YeediConfigEntry) -> None:

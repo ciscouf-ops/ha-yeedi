@@ -55,7 +55,8 @@
       "invalid_auth": "Ongeldige authenticatie",
       "invalid_verification_code": "Ongeldige verificatiecode",
       "unknown": "Onverwachte fout",
-      "invalid_url": "Het eigen serveradres is ongeldig. Gebruik een volledig adres, bijv. http://192.168.1.10:8007 of mqtts://192.168.1.10:8883."
+      "invalid_url": "Het eigen serveradres is ongeldig. Gebruik een volledig adres, bijv. http://192.168.1.10:8007 of mqtts://192.168.1.10:8883.",
+      "no_robot": "De lokale server toont geen robot. De robot moet er eerst verbinding mee maken: controleer zijn DNS en de certificaten (README, Self-hosted server), herstart de robot en probeer het opnieuw."
     },
     "abort": {
       "already_configured": "Account is al geconfigureerd",
@@ -69,6 +70,9 @@
       },
       "dirty_water_full": {
         "name": "Vuilwatertank vol"
+      },
+      "water_mop_attached": {
+        "name": "Dweil bevestigd"
       }
     },
     "select": {
@@ -332,6 +336,19 @@
       "mop_auto_wash_frequency": {
         "name": "Interval dweil wassen"
       }
+    },
+    "event": {
+      "cleaning": {
+        "name": "Schoonmaak afgelopen",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "finished": "Voltooid",
+              "stopped": "Onderbroken"
+            }
+          }
+        }
+      }
     }
   },
   "exceptions": {
@@ -399,6 +416,16 @@
           "station": "Station met automatisch legen"
         }
       }
+    }
+  },
+  "issues": {
+    "experimental_model": {
+      "title": "Onbekend yeedi-model: {model}",
+      "description": "{name} (klasse {model}) is nog niet bekend bij de integratie. Hij werkt in experimentele modus, dus sommige entiteiten kunnen niet beschikbaar blijven. Open een issue op {url} met de modelnaam en de diagnostiek van de integratie, zodat hij kan worden toegevoegd."
+    },
+    "self_hosted_no_robot": {
+      "title": "De lokale server toont geen robot",
+      "description": "De server {server} toont geen robot. Een robot verschijnt daar pas als hij ermee verbonden is: controleer dat zijn DNS naar de server wijst en dat hij de certificaten van de server accepteert (README, Self-hosted server). Herlaad daarna de integratie."
     }
   }
 }

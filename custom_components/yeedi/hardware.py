@@ -107,7 +107,6 @@ from deebot_client.models import StaticDeviceInfo
 
 from deebot_client.commands.json.clean import CleanV2
 from deebot_client.hardware import cgkjbx as _deebot_t90_pro_omni
-from deebot_client.models import StaticDeviceInfo
 
 from .commands import (
     CleanAreaOrCleanAreaV2,

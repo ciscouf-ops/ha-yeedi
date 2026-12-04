@@ -15,6 +15,7 @@ import string
 from typing import Any
 
 from aiohttp import ClientError
+from deebot_client.api_client import ApiClient
 from deebot_client.exceptions import (
     DeviceVerificationRequiredError,
     InvalidAuthenticationError,
@@ -54,6 +55,7 @@ from .const import (
     CONF_VERIFY_MQTT_CERTIFICATE,
     DOMAIN,
 )
+from .hardware import register_yeedi_models
 from .selfhosted import mqtt_kwargs, rest_url
 
 _LOGGER = logging.getLogger(__name__)
@@ -163,6 +165,23 @@ class YeediConfigFlow(ConfigFlow, domain=DOMAIN):
         except Exception:
             _LOGGER.exception("Unexpected exception during MQTT check")
             return {"base": "unknown"}
+        if rest_url(self._input) and self.source != SOURCE_REAUTH:
+            return await self._async_check_robots(authenticator)
+        return {}
+
+    async def _async_check_robots(self, authenticator: YeediAuthenticator) -> dict[str, str]:
+        """A local server lists a robot only once the robot has connected to it.
+
+        Without one the integration would be set up empty: say what to do instead.
+        """
+        register_yeedi_models()
+        try:
+            devices = await ApiClient(authenticator).get_devices()
+        except Exception:
+            _LOGGER.debug("Could not list the robots of the local server", exc_info=True)
+            return {"base": "cannot_connect"}
+        if not (devices.mqtt or devices.xmpp or devices.not_supported):
+            return {"base": "no_robot"}
         return {}
 
     def _finish_flow(self) -> ConfigFlowResult:

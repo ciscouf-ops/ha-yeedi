@@ -34,7 +34,7 @@ import voluptuous as vol
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util import slugify
 
-from .commands import CleanJobEvent
+from .commands import CleanJobEvent, as_sent
 from .const import DOMAIN
 from .controller import YeediConfigEntry
 from .entity import YeediEntity
@@ -251,9 +251,17 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
         await self._clean_command(CleanAction.PAUSE)
 
     async def async_start(self) -> None:
-        """Start (or resume) cleaning."""
+        """Start (or resume) cleaning.
+
+        A job the robot keeps paused while it reports being docked (sent back in the
+        middle of it) is resumed as well.
+        """
         if self._attr_activity is VacuumActivity.PAUSED:
             await self._clean_command(CleanAction.RESUME)
+        elif self._job_paused():
+            await self._device.execute_command(
+                as_sent(self._capability.clean.action.command(CleanAction.RESUME))
+            )
         else:
             self._plan(None)
             await self._clean_command(CleanAction.START)
@@ -265,6 +273,12 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
 
     async def _clean_command(self, action: CleanAction) -> None:
         await self._device.execute_command(self._capability.clean.action.command(action))
+
+    def _job_paused(self) -> bool:
+        """Does the robot report a paused job (on its dock, or wherever it stopped)?"""
+        return (
+            self._job is not None and self._job.active and self._job.motion == "pause"
+        )
 
     def _has_job(self) -> bool:
         """Does the robot have a job: cleaning, paused, going back, or paused on its dock?"""
