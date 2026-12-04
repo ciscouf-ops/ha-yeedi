@@ -86,3 +86,18 @@ async def test_device_keeps_what_the_robot_pushes() -> None:
     assert dump["last"][0]["data"] == {"code": [102]}
     assert dump["map_and_position_counts"]["onPos"]["count"] == 1
     await device.events.teardown()
+
+
+async def test_what_the_integration_adds_never_stops_deebot_client() -> None:
+    """A message the integration cannot read is still handled by deebot-client."""
+    from unittest.mock import patch
+
+    from deebot_client.events import StateEvent
+    from deebot_client.models import State
+
+    api = {"did": "did1", "class": "04z443", "resource": "r", "name": "SN", "nick": "yeedi", "company": "eco-ng"}
+    device = YeediDevice(DeviceInfo(api, yeedi_950_capabilities()), MagicMock(), RobotLog())
+    with patch.object(YeediDevice, "_read_message", side_effect=RuntimeError("unexpected")):
+        device._handle_message("onCleanInfo", b'{"header":{},"body":{"data":{"state":"idle"}}}')
+    assert device.events.get_last_event(StateEvent) == StateEvent(State.IDLE)
+    await device.events.teardown()

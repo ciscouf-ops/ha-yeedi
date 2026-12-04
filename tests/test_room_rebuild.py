@@ -227,3 +227,110 @@ async def test_map_data_rebuilds_the_cut_room(hass) -> None:
     await device.events.emit(RoomsEvent("1", rooms))
     assert {r["id"]: r for r in data.as_dict()["rooms"]}[3]["outline"] != LOUNGE
     data.stop()
+
+
+async def _map_data_with_rooms(hass, rooms_cut: bool):
+    """Map data of a robot that sent three rooms, the lounge cut short or not."""
+    from unittest.mock import MagicMock
+
+    from deebot_client.events import RoomsEvent
+    from deebot_client.models import Room
+
+    from custom_components.yeedi.map_data import YeediMapData
+
+    from .conftest import FakeDevice
+
+    caps = MagicMock()
+    caps.map.minor.execute = lambda index, map_id: ("minor", index, map_id)
+    device = FakeDevice(capabilities=caps)
+    data = YeediMapData(hass, device)
+    await data.async_start()
+    text = lambda points: ";".join(f"{x:.0f},{y:.0f}" for x, y in points)  # noqa: E731
+    lounge = _cut(_dense(LOUNGE, start=2)) if rooms_cut else LOUNGE
+    rooms = [Room("Kitchen", 1, text(KITCHEN)), Room("Bathroom", 2, text(BATH)), Room("Lounge", 3, text(lounge))]
+    event = RoomsEvent("1", rooms)
+    await device.events.emit(event)
+    return device, data, event
+
+
+async def test_map_image_only_for_rooms_cut_short(hass) -> None:
+    from deebot_client.events import MajorMapEvent
+
+    device, data, _event = await _map_data_with_rooms(hass, rooms_cut=False)
+    assert not device.events.handlers[MajorMapEvent]  # not even followed
+    assert MajorMapEvent not in device.events.refreshed
+    data.stop()
+
+
+async def test_map_image_asked_a_few_times_at_most(hass) -> None:
+    from deebot_client.events import MajorMapEvent
+
+    device, data, event = await _map_data_with_rooms(hass, rooms_cut=True)
+    for _ in range(5):
+        data._pixels_asked = None  # as if a long time went by
+        await device.events.emit(event)
+    assert device.events.refreshed.count(MajorMapEvent) == 3  # a robot may not answer
+    assert len(device.events.handlers[MajorMapEvent]) == 1
+    data.stop()
+    assert not device.events.handlers[MajorMapEvent]
+
+
+async def test_never_rebuilt_from_part_of_the_image(hass) -> None:
+    import zlib
+    from unittest.mock import patch
+
+    from deebot_client.events import MajorMapEvent, MinorMapEvent
+
+    from custom_components.yeedi import map_data as map_data_module
+    from custom_components.yeedi.room_rebuild import NOT_IN_USE_CRC32
+
+    device, data, event = await _map_data_with_rooms(hass, rooms_cut=True)
+    pieces = _pieces(_grid([LOUNGE, KITCHEN, BATH], [1, 1, 1]))
+    values = [zlib.crc32(pieces[i]) if i in pieces else NOT_IN_USE_CRC32 for i in range(64)]
+    await device.events.emit(MajorMapEvent("1", values, requested=True))
+    await hass.async_block_till_done()
+    lost, *received = sorted(pieces)  # one piece never comes (the robot did not answer)
+    for index in received:
+        await device.events.emit(MinorMapEvent(index, _robot_piece(pieces[index])))
+    lounge = lambda: {r["id"]: r for r in data.as_dict()["rooms"]}[3]  # noqa: E731
+    asked = lambda: [c[1] for c in device.commands].count(lost)  # noqa: E731
+    with patch.object(map_data_module, "rebuild_rooms", wraps=map_data_module.rebuild_rooms) as rebuild:
+        await data._rebuild()
+        assert not rebuild.called and not lounge()["rebuilt"]
+        assert asked() == 1  # not again and again: only with the next request of the image
+        data._pixels_asked = None
+        await device.events.emit(event)
+        await data._rebuild()
+        assert asked() == 2
+        # Once it is in, the room is rebuilt, once.
+        await device.events.emit(MinorMapEvent(lost, _robot_piece(pieces[lost])))
+        await data._rebuild()
+        await data._rebuild()
+        assert rebuild.call_count == 1
+    assert lounge()["rebuilt"]
+    assert sorted(map(tuple, lounge()["outline"])) == sorted(map(tuple, LOUNGE))
+    data.stop()
+
+
+async def test_piece_newer_than_the_image_is_used(hass) -> None:
+    """The robot maps on while it cleans: a piece no longer matching the image it sent
+    before is used, not asked for again and again."""
+    import zlib
+
+    from deebot_client.events import MajorMapEvent, MinorMapEvent
+
+    from custom_components.yeedi.room_rebuild import NOT_IN_USE_CRC32
+
+    device, data, _event = await _map_data_with_rooms(hass, rooms_cut=True)
+    pieces = _pieces(_grid([LOUNGE, KITCHEN, BATH], [1, 1, 1]))
+    older = [zlib.crc32(pieces[i]) ^ 1 if i in pieces else NOT_IN_USE_CRC32 for i in range(64)]
+    await device.events.emit(MajorMapEvent("1", older, requested=True))
+    await hass.async_block_till_done()
+    assert len(device.commands) == len(pieces)
+    for index, pixels in pieces.items():
+        await device.events.emit(MinorMapEvent(index, _robot_piece(pixels)))
+    await data._rebuild()
+    assert len(device.commands) == len(pieces)
+    lounge = {r["id"]: r for r in data.as_dict()["rooms"]}[3]
+    assert sorted(map(tuple, lounge["outline"])) == sorted(map(tuple, LOUNGE))
+    data.stop()

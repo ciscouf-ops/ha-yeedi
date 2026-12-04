@@ -51,6 +51,12 @@ class YeediDevice(Device):
         self, message_name: str, message_data: MessagePayloadType
     ) -> None:
         super()._handle_message(message_name, message_data)
+        try:  # what is added here never gets in the way of deebot-client's handling
+            self._read_message(message_name, message_data)
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("Could not read %s for the job and the log", message_name, exc_info=True)
+
+    def _read_message(self, message_name: str, message_data: MessagePayloadType) -> None:
         clean_info = message_name in _CLEAN_INFO_MESSAGES
         if not clean_info:
             if self._robot_log is None:

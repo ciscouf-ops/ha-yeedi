@@ -60,6 +60,7 @@ _ROOMS_RETRY_DELAYS = (0, 45, 150, 400)  # seconds after a cleaning starts
 _STORAGE_VERSION = 1
 # Rooms cut short that a right angle cannot close are rebuilt from the map image (#5).
 _PIXELS_EVERY = 900.0  # seconds between two requests of the map image
+_PIXELS_TRIES = 3  # requests per start of Home Assistant, at most (robots may not answer)
 _REBUILD_DELAY = 3.0  # seconds after the last piece of the image, before rebuilding
 # Progress and estimated end of a cleaning (see ``estimate``).
 _MAX_POSITION_GAP = 20.0  # seconds: a longer silence is not counted as time in a room
@@ -216,6 +217,13 @@ class YeediMapData:
         self._pieces: dict[int, bytes] = {}
         self._piece_crc: dict[int, int] = {}
         self._pixels_asked: float | None = None
+        self._pixels_tries = 0
+        self._pixels_unsubscribers: list[Callable[[], None]] = []
+        self._image: dict[int, int] = {}  # crc32 of each piece of the last image, in use
+        self._image_map_id: str | None = None
+        self._fetching: dict[int, asyncio.Task] = {}  # pieces asked for, not answered yet
+        self._asked: dict[int, int] = {}  # piece -> crc32 it was asked for (once each)
+        self._rebuild_tried: tuple[frozenset, frozenset] | None = None
         self._rebuild_handle: asyncio.TimerHandle | None = None
         self._rebuild_task: asyncio.Task | None = None
         # The job the robot reports (rooms, zones), shown by the card; None without one.
@@ -294,18 +302,13 @@ class YeediMapData:
             events.subscribe(StatsEvent, self._on_stats),
             events.subscribe(CleanJobEvent, self._on_job),
         ]
-        map_caps = self._device.capabilities.map
-        if map_caps is not None and map_caps.major is not None and map_caps.minor is not None:
-            self._unsubscribers += [
-                events.subscribe(MajorMapEvent, self._on_major_map),
-                events.subscribe(MinorMapEvent, self._on_minor_map),
-            ]
 
     def stop(self) -> None:
         """Unsubscribe from everything (a pending save is written with a short delay)."""
-        for unsubscribe in self._unsubscribers:
+        for unsubscribe in self._unsubscribers + self._pixels_unsubscribers:
             unsubscribe()
         self._unsubscribers.clear()
+        self._pixels_unsubscribers.clear()
         if self._notify_handle is not None:
             self._notify_handle.cancel()
         if self._poll_task is not None:
@@ -316,6 +319,8 @@ class YeediMapData:
             self._rebuild_handle.cancel()
         if self._rebuild_task is not None:
             self._rebuild_task.cancel()
+        for task in list(self._fetching.values()):
+            task.cancel()
         if self._save_handle is not None:
             self._save_handle.cancel()
             self._save_now()
@@ -425,39 +430,79 @@ class YeediMapData:
         }
 
     def _ask_pixels(self) -> None:
-        """Ask for the map image, to rebuild the rooms cut short (now and then)."""
+        """Get the map image, to rebuild the rooms cut short.
+
+        Nothing is asked of a robot whose rooms are all whole: the map image events are
+        only followed from the first room cut short (following them asks for it). The
+        robot is asked now and then, a few times at most (it may not answer).
+        deebot-client drops an image equal to the last one: the last one is used again
+        for what it still lacks (pieces, a room whose outline changed).
+        """
         map_caps = self._device.capabilities.map
         if map_caps is None or map_caps.major is None or map_caps.minor is None:
             return
+        if self._image:
+            self._schedule_rebuild()  # with the image already known (see _rebuild)
         now = time.monotonic()
         if self._pixels_asked is not None and now - self._pixels_asked < _PIXELS_EVERY:
             return
+        if self._pixels_tries >= _PIXELS_TRIES:
+            return
         self._pixels_asked = now
+        self._pixels_tries += 1
+        self._asked.clear()  # pieces the robot did not send are asked for again
         _LOGGER.debug("Room outline cut short: asking for the map image")
-        self._device.events.request_refresh(MajorMapEvent)
+        events = self._device.events
+        if not self._pixels_unsubscribers:
+            self._pixels_unsubscribers = [
+                events.subscribe(MajorMapEvent, self._on_major_map),
+                events.subscribe(MinorMapEvent, self._on_minor_map),
+            ]
+        events.request_refresh(MajorMapEvent)
 
     async def _on_major_map(self, event: MajorMapEvent) -> None:
-        """Which pieces of the map image changed: fetch them, if a room needs them."""
-        if not event.requested or not self._cut_rooms():
+        """The pieces the map image is made of now: fetch the missing ones, if needed."""
+        if not event.requested:
             return
-        map_caps = self._device.capabilities.map
-        if map_caps is None or map_caps.minor is None:
-            return
-        missing = [
-            index
-            for index, crc in enumerate(event.values)
-            if crc != NOT_IN_USE_CRC32 and self._piece_crc.get(index) != crc
-        ]
-        for index in [i for i, crc in enumerate(event.values) if crc == NOT_IN_USE_CRC32]:
+        self._image = {
+            index: crc for index, crc in enumerate(event.values) if crc != NOT_IN_USE_CRC32
+        }
+        self._image_map_id = event.map_id
+        for index in set(self._pieces) - set(self._image):
             self._pieces.pop(index, None)
             self._piece_crc.pop(index, None)
-        for index in missing:
-            self._hass.async_create_background_task(
-                self._device.execute_command(map_caps.minor.execute(index, event.map_id)),
+        if self._cut_rooms() and not self._fetch_missing():
+            self._schedule_rebuild()
+
+    def _fetch_missing(self) -> bool:
+        """Ask for the pieces of the image that changed, each once; True if some are not in.
+
+        A piece received meanwhile may already be newer than the image (the robot maps
+        on while it cleans): it is not asked for again, it is the one to use.
+        """
+        missing = [index for index in self._image if index not in self._pieces]
+        map_caps = self._device.capabilities.map
+        if map_caps is None or map_caps.minor is None or self._image_map_id is None:
+            return bool(missing)
+        for index, crc in self._image.items():
+            if self._piece_crc.get(index) == crc or self._asked.get(index) == crc:
+                continue
+            if index in self._fetching:
+                continue
+            self._asked[index] = crc
+            task = self._hass.async_create_background_task(
+                self._fetch_piece(map_caps.minor, index, self._image_map_id),
                 name=f"yeedi_map_piece_{index}",
             )
-        if not missing:
-            self._schedule_rebuild()
+            if not task.done():  # (a task may run to its end at once)
+                self._fetching[index] = task
+        return bool(missing)
+
+    async def _fetch_piece(self, minor: Any, index: int, map_id: str) -> None:
+        try:
+            await self._device.execute_command(minor.execute(index, map_id))
+        finally:
+            self._fetching.pop(index, None)
 
     async def _on_minor_map(self, event: MinorMapEvent) -> None:
         pixels = piece_pixels(event.value)
@@ -478,16 +523,28 @@ class YeediMapData:
     @callback
     def _start_rebuild(self) -> None:
         self._rebuild_handle = None
-        if self._rebuild_task is None or self._rebuild_task.done():
-            self._rebuild_task = self._hass.async_create_background_task(
-                self._rebuild(), name="yeedi_map_rebuild"
-            )
+        if self._rebuild_task is not None and not self._rebuild_task.done():
+            self._schedule_rebuild()  # once the running one is done
+            return
+        self._rebuild_task = self._hass.async_create_background_task(
+            self._rebuild(), name="yeedi_map_rebuild"
+        )
 
     async def _rebuild(self) -> None:
         """Rebuild the rooms cut short from the map image, where it can tell."""
         cut = self._cut_rooms()
-        if not cut or not self._pieces:
+        if not cut or not self._image:
             return
+        if self._fetch_missing():
+            return  # never from a part of the image: rebuilt once the pieces are in
+        # The same rooms from the same image give the same answer: once is enough.
+        tried = (
+            frozenset((room_id, _raw_key(raw)) for room_id, raw in cut.items()),
+            frozenset(self._piece_crc.items()),
+        )
+        if tried == self._rebuild_tried:
+            return
+        self._rebuild_tried = tried
         # Rooms sent whole, and the ones already rebuilt (not a right-angle guess).
         complete = [
             room["outline"]
