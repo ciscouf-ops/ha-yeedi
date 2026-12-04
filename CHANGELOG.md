@@ -4,6 +4,7 @@
 
 ### Map card
 - **Before the first cleaning, the card says the map comes with it**: the robot only sends the room outlines while it cleans, so a new install showed an empty map with no explanation (#8).
+- **"Last cleaning" says it the way people do**: minutes, hours today, "yesterday", then days, weeks, months, instead of "40 hours ago".
 - **"Last cleaning" no longer jumps to "a few hours ago" without a cleaning.** When it reconnects, the robot sends the stats of its last cleaning again, and the end time moved to that moment. The same stats sent again are now ignored.
 - **Large rooms no longer lose a corner.** Yeedi robots send one point every 5 cm along the walls and cut each room at about 2048 characters, so a room more than about 10 m around stopped halfway and was closed with a diagonal across it (#5). The complete copy of the outline the robot also sends is used when there is one; otherwise the room is closed with a right angle, when that crosses none of its walls. A room cut too short to guess stays as it is.
 

@@ -16,7 +16,7 @@
  * "Clean". The data comes live from the integration (WebSocket "yeedi/map/subscribe").
  */
 
-const CARD_VERSION = '0.2.15b4';
+const CARD_VERSION = '0.2.15b5';
 
 const TEXT = {
   en: {
@@ -147,6 +147,23 @@ const MIN_ZONE_MM = 1000; // smallest side of a zone sent to the robot
 const PALETTE = ['#4f8edc', '#e0a04a', '#5bb07a', '#c46fb8', '#d96a5c', '#4fb3bf', '#9a8bd6', '#b5a046'];
 
 class YeediMapCard extends HTMLElement {
+  // How long ago, the way people say it: minutes, hours today, "yesterday", then days,
+  // weeks, months and years, counted in calendar days.
+  static _ago(when, now, lang) {
+    const min = Math.round((now - when) / 60000);
+    const auto = new Intl.RelativeTimeFormat(lang, { numeric: 'auto' });
+    if (min < 60) return auto.format(-Math.max(min, 0), 'minute');
+    const midnight = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+    const days = Math.round((midnight(now) - midnight(when)) / 86400000);
+    if (days <= 0) return auto.format(-Math.round(min / 60), 'hour');
+    if (days === 1) return auto.format(-1, 'day');
+    const always = new Intl.RelativeTimeFormat(lang, { numeric: 'always' });
+    if (days < 7) return always.format(-days, 'day');
+    if (days < 35) return always.format(-Math.floor(days / 7), 'week');
+    if (days < 365) return always.format(-Math.max(1, Math.floor(days / 30)), 'month');
+    return always.format(-Math.floor(days / 365), 'year');
+  }
+
   static getConfigElement() {
     return document.createElement('yeedi-map-card-editor');
   }
@@ -750,13 +767,7 @@ class YeediMapCard extends HTMLElement {
       if (!when || t > when) when = t;
     }
     if (!parts.length) return '';
-    if (when) {
-      const diff = Math.round((when - Date.now()) / 60000);
-      const rtf = new Intl.RelativeTimeFormat(lang, { numeric: 'auto' });
-      const ago = Math.abs(diff) < 60 ? rtf.format(diff, 'minute')
-        : Math.abs(diff) < 60 * 48 ? rtf.format(Math.round(diff / 60), 'hour') : rtf.format(Math.round(diff / 1440), 'day');
-      parts.push(ago);
-    }
+    if (when) parts.push(this.constructor._ago(when, Date.now(), lang));
     return `<div class="foot">${esc(text.last_clean)} · ${esc(parts.join(' · '))}</div>`;
   }
 

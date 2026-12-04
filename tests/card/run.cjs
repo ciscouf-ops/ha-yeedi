@@ -117,6 +117,24 @@ function eq(a, b, what) { if (norm(a) !== norm(b)) throw new Error(`${what}: ${n
     delete FIXTURES._empty;
   });
 
+  await test('last cleaning: minutes, hours, yesterday, days, weeks, months', async () => {
+    const { page } = await open(browser, 'vac_max');
+    const got = await page.evaluate(() => {
+      const C = customElements.get('yeedi-map-card');
+      const now = new Date(2026, 11, 4, 12, 20).getTime();
+      const at = (d, h, m) => new Date(2026, 11, d, h, m).getTime();
+      const f = (t, lang) => C._ago(t, now, lang);
+      return [
+        f(now - 5 * 60000, 'fr'), f(at(4, 8, 10), 'fr'), f(at(3, 23, 50), 'fr'), f(at(2, 20, 0), 'fr'),
+        f(at(1, 9, 0), 'fr'), f(at(25, 9, 0) - 30 * 86400000, 'fr'), f(new Date(2026, 9, 1).getTime(), 'fr'),
+        f(at(2, 20, 0), 'en'),
+      ];
+    });
+    eq(got, ['il y a 5 minutes', 'il y a 4 heures', 'hier', 'il y a 2 jours', 'il y a 3 jours',
+      'il y a 1 semaine', 'il y a 2 mois', '2 days ago'], 'wording');
+    await page.close();
+  });
+
   await test('M12 Pro+: slider, station row, no tank alert', async () => {
     const { page, errors } = await open(browser, 'm12_pro_plus');
     eq(errors, [], 'errors');
