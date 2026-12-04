@@ -37,6 +37,7 @@
 - **The map shows what the robot really cleans**: the rooms (in their order) or the zone of its current job, as the robot reports them, also for a job started from the yeedi app or carried on after a pause. Before, it showed what the card had sent. The progress estimate follows the same rooms.
 - **Paused robot: picked rooms start a new job.** Once rooms are picked, the main button cleans them instead of "Resume", and the paused job's rooms are no longer drawn over the pick. A **stop** button, joined to "Resume", ends a paused job (the robot stays where it is).
 - **The button stays grey until the robot gets going.** After Clean, Resume, Pause, Stop or Dock, the main button is grey with a spinner until the robot reports the state it leads to (20 s at most). It used to turn back on as soon as the state changed, for instance while the robot left its dock, and read "Clean everything" again for a few seconds.
+- **x2 is now part of the Clean button** (its right end, dimmed while off, darker once on) instead of a separate grey pill.
 - **x2: the picked rooms or the zone cleaned twice.** The number of passes is sent as `count` on `clean_V2` robots, as the app does (deebot-client left it out), and in each `freeClean` pair.
 - **Water dimmed when the mop plate is not on the robot**, with "Mop not attached" under it (robots with a mop plate).
 - In zone mode, the Clear button is gone: a new rectangle replaces the old one, and Zone leaves zone mode.

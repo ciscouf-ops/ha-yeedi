@@ -714,8 +714,12 @@ class YeediMapCard extends HTMLElement {
     // the Zone button: no Clear there, the row stays on one line with x2).
     const clear = n && !moving ? `<button class="btn flat" data-act="clear">${text.clear}</button>` : '';
     // Rooms or a zone picked: clean them once, or twice with this toggle.
-    const twice = (n || this._zone) && !moving
-      ? `<button class="btn flat${this._passes === 2 ? ' on' : ''}" data-act="passes" title="${esc(text.twice)}" aria-label="${esc(text.twice)}" aria-pressed="${this._passes === 2}">×2</button>` : '';
+    // Joined to the right of Clean, as one button: x2 is about that cleaning.
+    if ((n || this._zone) && !moving) {
+      main = `<div class="split">${main}`
+        + `<button class="btn passes${this._passes === 2 ? ' on' : ''}${wait}" data-act="passes" title="${esc(text.twice)}" aria-label="${esc(text.twice)}" aria-pressed="${this._passes === 2}"${dis}>×2</button></div>`;
+    }
+    const twice = '';
     const hasMap = this._data && this._data.rooms && this._data.rooms.some((r) => r.outline && r.outline.length > 2);
     const zone = !moving && !paused && hasMap && !n && this._show('zone') && this._show('map')
       ? `<button class="btn flat${this._zoneMode ? ' on' : ''}" data-act="zone" title="${esc(text.zone_help)}"><ha-icon icon="mdi:selection-drag"></ha-icon>${text.zone}</button>` : '';
@@ -1053,6 +1057,12 @@ const STYLE = `
   .split { display: flex; flex: 1 1 auto; }
   .split .btn.main { border-radius: 18px 0 0 18px; }
   .split .btn.endjob { padding: 8px 16px; border-radius: 0 18px 18px 0; box-shadow: inset 1px 0 0 rgba(255, 255, 255, .5); }
+  /* x2: dimmed while off, darker and bold once on */
+  .split .btn.passes { padding: 8px 16px; border-radius: 0 18px 18px 0; box-shadow: inset 1px 0 0 rgba(255, 255, 255, .5);
+                       color: color-mix(in srgb, var(--text-primary-color, #fff) 65%, transparent); }
+  .split .btn.passes.on { background: color-mix(in srgb, var(--primary-color) 72%, #000); color: var(--text-primary-color, #fff); font-weight: 700; }
+  .split .btn.passes.pending { background: color-mix(in srgb, var(--primary-text-color) 14%, transparent); color: var(--secondary-text-color);
+                               box-shadow: inset 1px 0 0 color-mix(in srgb, var(--primary-text-color) 18%, transparent); }
   .row { display: flex; align-items: center; gap: 10px; padding: 4px 16px; }
   .mopoff .row { opacity: .45; }
   .mopnote { padding-top: 0; }
