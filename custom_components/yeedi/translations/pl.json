@@ -3,19 +3,43 @@
     "step": {
       "user": {
         "title": "Konto yeedi",
+        "description": "Jak łączy się robot?",
+        "menu_options": {
+          "cloud": "Chmura yeedi (zalecane)",
+          "self_hosted": "Serwer lokalny (Bumper, eksperymentalny)"
+        }
+      },
+      "cloud": {
+        "title": "Konto yeedi",
         "description": "Podaj konto, którego używasz w aplikacji yeedi.",
         "data": {
           "username": "E-mail",
           "password": "Hasło",
+          "country": "Kraj"
+        }
+      },
+      "self_hosted": {
+        "title": "Serwer lokalny (Bumper)",
+        "description": "Funkcja eksperymentalna, testowana tylko z yeedi vac max. Nowsze roboty mogą odrzucić serwer lokalny.",
+        "data": {
+          "username": "E-mail",
+          "password": "Hasło",
           "country": "Kraj",
-          "override_rest_url": "Adres własnego serwera REST (opcjonalnie)",
-          "override_mqtt_url": "Adres własnego serwera MQTT (opcjonalnie)",
+          "override_rest_url": "Adres własnego serwera REST",
+          "override_mqtt_url": "Adres własnego serwera MQTT",
           "verify_mqtt_certificate": "Sprawdzaj certyfikat serwera MQTT"
         },
         "data_description": {
-          "override_rest_url": "Tylko dla lokalnego serwera, np. Bumper: http://192.168.1.10:8007. Zostaw puste dla chmury yeedi.",
-          "override_mqtt_url": "Tylko dla lokalnego serwera, np. Bumper: mqtts://192.168.1.10:8883. Zostaw puste dla chmury yeedi.",
+          "override_rest_url": "Tylko dla lokalnego serwera, np. Bumper: http://192.168.1.10:8007.",
+          "override_mqtt_url": "Tylko dla lokalnego serwera, np. Bumper: mqtts://192.168.1.10:8883.",
           "verify_mqtt_certificate": "Wyłącz dla Bumpera, który podpisuje certyfikat własnym urzędem certyfikacji."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Zaloguj się ponownie",
+        "description": "Wpisz ponownie hasło dla {username}.",
+        "data": {
+          "password": "Hasło"
         }
       },
       "device_verification": {

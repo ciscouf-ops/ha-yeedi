@@ -3,19 +3,43 @@
     "step": {
       "user": {
         "title": "yeedi account",
+        "description": "How does your robot connect?",
+        "menu_options": {
+          "cloud": "yeedi cloud (recommended)",
+          "self_hosted": "Local server (Bumper, experimental)"
+        }
+      },
+      "cloud": {
+        "title": "yeedi account",
         "description": "Enter the account you use in the yeedi app.",
         "data": {
           "username": "E-mail",
           "password": "Password",
+          "country": "Country"
+        }
+      },
+      "self_hosted": {
+        "title": "Local server (Bumper)",
+        "description": "Experimental, only tested with a yeedi vac max. Newer robots may refuse a local server.",
+        "data": {
+          "username": "E-mail",
+          "password": "Password",
           "country": "Country",
-          "override_rest_url": "Self-hosted REST address (optional)",
-          "override_mqtt_url": "Self-hosted MQTT address (optional)",
+          "override_rest_url": "Self-hosted REST address",
+          "override_mqtt_url": "Self-hosted MQTT address",
           "verify_mqtt_certificate": "Verify the MQTT server certificate"
         },
         "data_description": {
-          "override_rest_url": "Only for a local server such as Bumper, e.g. http://192.168.1.10:8007. Leave empty for the yeedi cloud.",
-          "override_mqtt_url": "Only for a local server such as Bumper, e.g. mqtts://192.168.1.10:8883. Leave empty for the yeedi cloud.",
+          "override_rest_url": "Only for a local server such as Bumper, e.g. http://192.168.1.10:8007.",
+          "override_mqtt_url": "Only for a local server such as Bumper, e.g. mqtts://192.168.1.10:8883.",
           "verify_mqtt_certificate": "Turn off for Bumper, which signs its certificate with its own certificate authority."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sign in again",
+        "description": "Enter the password of {username} again.",
+        "data": {
+          "password": "Password"
         }
       },
       "device_verification": {

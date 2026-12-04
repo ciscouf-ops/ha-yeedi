@@ -3,19 +3,43 @@
     "step": {
       "user": {
         "title": "Cuenta yeedi",
+        "description": "¿Cómo se conecta el robot?",
+        "menu_options": {
+          "cloud": "Nube de yeedi (recomendado)",
+          "self_hosted": "Servidor local (Bumper, experimental)"
+        }
+      },
+      "cloud": {
+        "title": "Cuenta yeedi",
         "description": "Introduce la cuenta que usas en la aplicación yeedi.",
         "data": {
           "username": "Correo electrónico",
           "password": "Contraseña",
+          "country": "País"
+        }
+      },
+      "self_hosted": {
+        "title": "Servidor local (Bumper)",
+        "description": "Experimental, solo probado con un yeedi vac max. Los robots más recientes pueden rechazar un servidor local.",
+        "data": {
+          "username": "Correo electrónico",
+          "password": "Contraseña",
           "country": "País",
-          "override_rest_url": "Dirección REST propia (opcional)",
-          "override_mqtt_url": "Dirección MQTT propia (opcional)",
+          "override_rest_url": "Dirección REST propia",
+          "override_mqtt_url": "Dirección MQTT propia",
           "verify_mqtt_certificate": "Verificar el certificado del servidor MQTT"
         },
         "data_description": {
-          "override_rest_url": "Solo para un servidor local como Bumper, p. ej. http://192.168.1.10:8007. Déjalo vacío para la nube de yeedi.",
-          "override_mqtt_url": "Solo para un servidor local como Bumper, p. ej. mqtts://192.168.1.10:8883. Déjalo vacío para la nube de yeedi.",
+          "override_rest_url": "Solo para un servidor local como Bumper, p. ej. http://192.168.1.10:8007.",
+          "override_mqtt_url": "Solo para un servidor local como Bumper, p. ej. mqtts://192.168.1.10:8883.",
           "verify_mqtt_certificate": "Desactívalo para Bumper, que firma su certificado con su propia autoridad de certificación."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Volver a iniciar sesión",
+        "description": "Introduce de nuevo la contraseña de {username}.",
+        "data": {
+          "password": "Contraseña"
         }
       },
       "device_verification": {

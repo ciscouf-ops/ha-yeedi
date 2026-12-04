@@ -2,9 +2,10 @@
 
 ## 0.2.15 (in progress)
 
-### Self-hosted server (Bumper)
-- **Optional self-hosted addresses** in the setup: a REST address, an MQTT address and whether to verify the MQTT server certificate, as in Home Assistant's Ecovacs integration. With them the integration talks to a local [Bumper](https://github.com/MVladislav/bumper) server instead of the yeedi cloud. Empty addresses keep the cloud. Tested with a yeedi vac max (`04z443`).
-- An address that is not valid now shows "The self-hosted address is not valid" instead of an unexpected error.
+### Self-hosted server (Bumper, experimental)
+- **The integration can use a local [Bumper](https://github.com/MVladislav/bumper) server instead of the yeedi cloud** (#10, thanks @letigre2389). The setup now starts with a choice: *yeedi cloud* or *Local server (Bumper, experimental)*; only the second asks for the REST and MQTT addresses, with the same option names as Home Assistant's Ecovacs integration. Only tested with a yeedi vac max (`04z443`).
+- **Signing in again asks only for the password**; the country and a local server are kept.
+- A local server address that is not valid says so ("The self-hosted address is not valid") instead of an unexpected error.
 
 ### Map card
 - **Before the first cleaning, the card says the map comes with it**: the robot only sends the room outlines while it cleans, so a new install showed an empty map with no explanation (#8).

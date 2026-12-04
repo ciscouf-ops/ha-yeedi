@@ -3,19 +3,43 @@
     "step": {
       "user": {
         "title": "Account yeedi",
+        "description": "Come si collega il robot?",
+        "menu_options": {
+          "cloud": "Cloud yeedi (consigliato)",
+          "self_hosted": "Server locale (Bumper, sperimentale)"
+        }
+      },
+      "cloud": {
+        "title": "Account yeedi",
         "description": "Inserisci l'account che usi nell'app yeedi.",
         "data": {
           "username": "E-mail",
           "password": "Password",
+          "country": "Paese"
+        }
+      },
+      "self_hosted": {
+        "title": "Server locale (Bumper)",
+        "description": "Sperimentale, testato solo con un yeedi vac max. I robot più recenti potrebbero rifiutare un server locale.",
+        "data": {
+          "username": "E-mail",
+          "password": "Password",
           "country": "Paese",
-          "override_rest_url": "Indirizzo REST self-hosted (facoltativo)",
-          "override_mqtt_url": "Indirizzo MQTT self-hosted (facoltativo)",
+          "override_rest_url": "Indirizzo REST self-hosted",
+          "override_mqtt_url": "Indirizzo MQTT self-hosted",
           "verify_mqtt_certificate": "Verifica il certificato del server MQTT"
         },
         "data_description": {
-          "override_rest_url": "Solo per un server locale come Bumper, ad es. http://192.168.1.10:8007. Lascia vuoto per il cloud yeedi.",
-          "override_mqtt_url": "Solo per un server locale come Bumper, ad es. mqtts://192.168.1.10:8883. Lascia vuoto per il cloud yeedi.",
+          "override_rest_url": "Solo per un server locale come Bumper, ad es. http://192.168.1.10:8007.",
+          "override_mqtt_url": "Solo per un server locale come Bumper, ad es. mqtts://192.168.1.10:8883.",
           "verify_mqtt_certificate": "Disattivalo per Bumper, che firma il certificato con la propria autorità di certificazione."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Accedi di nuovo",
+        "description": "Inserisci di nuovo la password di {username}.",
+        "data": {
+          "password": "Password"
         }
       },
       "device_verification": {

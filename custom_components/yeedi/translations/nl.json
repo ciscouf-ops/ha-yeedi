@@ -3,19 +3,43 @@
     "step": {
       "user": {
         "title": "yeedi-account",
+        "description": "Hoe maakt de robot verbinding?",
+        "menu_options": {
+          "cloud": "yeedi-cloud (aanbevolen)",
+          "self_hosted": "Lokale server (Bumper, experimenteel)"
+        }
+      },
+      "cloud": {
+        "title": "yeedi-account",
         "description": "Voer het account in dat je in de yeedi-app gebruikt.",
         "data": {
           "username": "E-mail",
           "password": "Wachtwoord",
+          "country": "Land"
+        }
+      },
+      "self_hosted": {
+        "title": "Lokale server (Bumper)",
+        "description": "Experimenteel, alleen getest met een yeedi vac max. Nieuwere robots kunnen een lokale server weigeren.",
+        "data": {
+          "username": "E-mail",
+          "password": "Wachtwoord",
           "country": "Land",
-          "override_rest_url": "Eigen REST-adres (optioneel)",
-          "override_mqtt_url": "Eigen MQTT-adres (optioneel)",
+          "override_rest_url": "Eigen REST-adres",
+          "override_mqtt_url": "Eigen MQTT-adres",
           "verify_mqtt_certificate": "Certificaat van de MQTT-server controleren"
         },
         "data_description": {
-          "override_rest_url": "Alleen voor een lokale server zoals Bumper, bijv. http://192.168.1.10:8007. Leeg laten voor de yeedi-cloud.",
-          "override_mqtt_url": "Alleen voor een lokale server zoals Bumper, bijv. mqtts://192.168.1.10:8883. Leeg laten voor de yeedi-cloud.",
+          "override_rest_url": "Alleen voor een lokale server zoals Bumper, bijv. http://192.168.1.10:8007.",
+          "override_mqtt_url": "Alleen voor een lokale server zoals Bumper, bijv. mqtts://192.168.1.10:8883.",
           "verify_mqtt_certificate": "Uitzetten voor Bumper, dat zijn certificaat met een eigen certificaatautoriteit ondertekent."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Opnieuw aanmelden",
+        "description": "Voer het wachtwoord van {username} opnieuw in.",
+        "data": {
+          "password": "Wachtwoord"
         }
       },
       "device_verification": {

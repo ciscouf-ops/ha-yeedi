@@ -121,3 +121,57 @@ async def test_flow_reports_an_invalid_address(hass: HomeAssistant, where: str) 
 
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": "invalid_url"}
+
+
+async def test_flow_starts_with_cloud_or_local_server(hass: HomeAssistant) -> None:
+    """Most people never see the Bumper fields: they are on their own step."""
+    flow = YeediConfigFlow()
+    flow.hass = hass
+    flow.context = {"source": config_entries.SOURCE_USER}
+    menu = await flow.async_step_user()
+    assert menu["type"] is FlowResultType.MENU
+    assert menu["menu_options"] == ["cloud", "self_hosted"]
+    cloud = await flow.async_step_cloud()
+    assert CONF_OVERRIDE_REST_URL not in cloud["data_schema"].schema
+    local = await flow.async_step_self_hosted()
+    assert CONF_OVERRIDE_REST_URL in local["data_schema"].schema
+    assert CONF_OVERRIDE_MQTT_URL in local["data_schema"].schema
+
+
+async def test_reauth_asks_only_the_password_and_keeps_the_server(hass: HomeAssistant) -> None:
+    entry_data = {**ACCOUNT, **SELF_HOSTED, "device_id": "ABCD1234"}
+    flow = YeediConfigFlow()
+    flow.hass = hass
+    flow.context = {"source": config_entries.SOURCE_REAUTH}
+    form = await flow.async_step_reauth(entry_data)
+    assert form["step_id"] == "reauth_confirm"
+    assert list(form["data_schema"].schema) == [CONF_PASSWORD]
+
+    mqtt = MagicMock()
+    mqtt.return_value.verify_config = AsyncMock()
+    with (
+        patch("custom_components.yeedi.config_flow.YeediAuthenticator", return_value=_authenticator()),
+        patch("custom_components.yeedi.config_flow.create_yeedi_rest_config") as rest_config,
+        patch("custom_components.yeedi.config_flow.create_mqtt_config") as mqtt_config,
+        patch("custom_components.yeedi.config_flow.MqttClient", mqtt),
+        patch.object(flow, "_finish_flow", return_value={"type": "done"}) as finish,
+    ):
+        await flow.async_step_reauth_confirm({CONF_PASSWORD: "newpass1"})
+
+    finish.assert_called_once()
+    assert rest_config.call_args.kwargs["override_rest_url"] == "http://192.168.1.10:8007"
+    assert mqtt_config.call_args.kwargs["override_mqtt_url"] == "mqtts://192.168.1.10:8883"
+    assert flow._input[CONF_PASSWORD] == "newpass1"
+    assert flow._input["device_id"] == "ABCD1234"
+
+
+async def test_cloud_login_error_is_not_called_an_invalid_address(hass: HomeAssistant) -> None:
+    """An unreadable cloud reply (a ValueError) is an unexpected error, not invalid_url."""
+    auth = _authenticator()
+    auth.authenticate.side_effect = ValueError("Expecting value")
+    with (
+        patch("custom_components.yeedi.config_flow.YeediAuthenticator", return_value=auth),
+        patch("custom_components.yeedi.config_flow.create_yeedi_rest_config"),
+    ):
+        result = await _run_flow(hass, ACCOUNT)
+    assert result["errors"] == {"base": "unknown"}

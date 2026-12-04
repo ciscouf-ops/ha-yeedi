@@ -3,19 +3,43 @@
     "step": {
       "user": {
         "title": "yeedi-Konto",
+        "description": "Wie verbindet sich der Roboter?",
+        "menu_options": {
+          "cloud": "yeedi-Cloud (empfohlen)",
+          "self_hosted": "Lokaler Server (Bumper, experimentell)"
+        }
+      },
+      "cloud": {
+        "title": "yeedi-Konto",
         "description": "Gib das Konto ein, das du in der yeedi-App verwendest.",
         "data": {
           "username": "E-Mail",
           "password": "Passwort",
+          "country": "Land"
+        }
+      },
+      "self_hosted": {
+        "title": "Lokaler Server (Bumper)",
+        "description": "Experimentell, nur mit einem yeedi vac max getestet. Neuere Roboter lehnen einen lokalen Server möglicherweise ab.",
+        "data": {
+          "username": "E-Mail",
+          "password": "Passwort",
           "country": "Land",
-          "override_rest_url": "Adresse des eigenen REST-Servers (optional)",
-          "override_mqtt_url": "Adresse des eigenen MQTT-Servers (optional)",
+          "override_rest_url": "Adresse des eigenen REST-Servers",
+          "override_mqtt_url": "Adresse des eigenen MQTT-Servers",
           "verify_mqtt_certificate": "Zertifikat des MQTT-Servers prüfen"
         },
         "data_description": {
-          "override_rest_url": "Nur für einen lokalen Server wie Bumper, z. B. http://192.168.1.10:8007. Für die yeedi-Cloud leer lassen.",
-          "override_mqtt_url": "Nur für einen lokalen Server wie Bumper, z. B. mqtts://192.168.1.10:8883. Für die yeedi-Cloud leer lassen.",
+          "override_rest_url": "Nur für einen lokalen Server wie Bumper, z. B. http://192.168.1.10:8007.",
+          "override_mqtt_url": "Nur für einen lokalen Server wie Bumper, z. B. mqtts://192.168.1.10:8883.",
           "verify_mqtt_certificate": "Für Bumper ausschalten: Bumper signiert sein Zertifikat mit einer eigenen Zertifizierungsstelle."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Erneut anmelden",
+        "description": "Passwort von {username} erneut eingeben.",
+        "data": {
+          "password": "Passwort"
         }
       },
       "device_verification": {
