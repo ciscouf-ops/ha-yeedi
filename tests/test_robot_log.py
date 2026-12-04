@@ -101,3 +101,18 @@ async def test_what_the_integration_adds_never_stops_deebot_client() -> None:
         device._handle_message("onCleanInfo", b'{"header":{},"body":{"data":{"state":"idle"}}}')
     assert device.events.get_last_event(StateEvent) == StateEvent(State.IDLE)
     await device.events.teardown()
+
+
+def test_identifiers_are_redacted_in_an_answer_cut_short() -> None:
+    """A long answer is kept as text: its identifiers must be gone before that."""
+    log = RobotLog()
+    log.message(
+        "did1",
+        "onFwBuryPoint-bd_basicinfo",
+        {"sn": "E0123456789", "net": {"mac": "aa:bb:cc:dd:ee:ff", "ssid": "MyWifi"}, "pad": "x" * 600},
+    )
+    text = str(log.dump("did1"))
+    assert "E0123456789" not in text
+    assert "aa:bb:cc:dd:ee:ff" not in text
+    assert "MyWifi" not in text
+    assert "REDACTED" in text

@@ -47,7 +47,13 @@ class YeediEntity[CapabilityEntityT](Entity):
     def device_info(self) -> DeviceInfo | None:
         """Return device specific attributes."""
         info = self._device.device_info
-        mac = self._device.mac
+        # Firmware and MAC only once the robot gave them: a None here would erase the
+        # ones the device registry already has (they come a little after start-up).
+        known: dict[str, Any] = {}
+        if fw_version := self._device.fw_version:
+            known["sw_version"] = fw_version
+        if mac := self._device.mac:
+            known["connections"] = {(dr.CONNECTION_NETWORK_MAC, mac)}
         return DeviceInfo(
             identifiers={(DOMAIN, info["did"])},
             manufacturer=MANUFACTURER,
@@ -58,8 +64,7 @@ class YeediEntity[CapabilityEntityT](Entity):
             or info.get("deviceName")
             or f"yeedi {info['class']}",
             name=info.get("nick") or info.get("deviceName") or "yeedi",
-            sw_version=self._device.fw_version or None,
-            connections={(dr.CONNECTION_NETWORK_MAC, mac)} if mac else set(),
+            **known,
         )
 
     async def async_added_to_hass(self) -> None:

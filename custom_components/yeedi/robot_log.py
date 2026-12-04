@@ -23,13 +23,54 @@ def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
+# Account, robot and network identifiers: never in a file people attach to issues.
+REDACT_KEYS = frozenset(
+    {
+        "device_id",
+        "did",
+        "name",  # robot serial number
+        "resource",
+        "token",
+        "user_id",
+        "uid",
+        "mac",
+        "ip",
+        "ssid",
+        "homeId",
+        "sn",
+        "bssid",
+        "wifiName",
+        "toId",
+        "toRes",
+    }
+)
+_REDACTED = "**REDACTED**"
+
+
+def _redact(value: Any) -> Any:
+    """A copy with the identifiers replaced, at any depth."""
+    if isinstance(value, dict):
+        return {
+            k: _REDACTED if k in REDACT_KEYS and v not in (None, "") else _redact(v)
+            for k, v in value.items()
+        }
+    if isinstance(value, list):
+        return [_redact(v) for v in value]
+    return value
+
+
 def _short(value: Any) -> Any:
-    """The value as is when small, else its JSON text cut short."""
+    """The value as is when small, else its JSON text cut short.
+
+    The text is redacted here: the diagnostics redact by key, which they cannot do
+    inside a text.
+    """
     if value is None or isinstance(value, (int, float, bool)):
         return value
     text = json.dumps(value, ensure_ascii=False, default=str)
     if len(text) <= _TEXT:
         return value
+    text = json.dumps(_redact(value), ensure_ascii=False, default=str)
     return text[:_TEXT] + "…"
 
 

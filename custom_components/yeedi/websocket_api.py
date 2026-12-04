@@ -10,7 +10,9 @@ except ImportError:  # Home Assistant before probatio
     import voluptuous as vol  # type: ignore[no-redef]
 
 from homeassistant.components import websocket_api
+from homeassistant.auth.permissions.const import POLICY_READ
 from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.exceptions import Unauthorized
 from homeassistant.helpers import (
     area_registry as ar,
     config_validation as cv,
@@ -83,6 +85,9 @@ def ws_subscribe_map(
     msg: dict[str, Any],
 ) -> None:
     """Send the map data now and every time it changes."""
+    # The map is the plan of the home: only for a user allowed to see the vacuum.
+    if not connection.user.permissions.check_entity(msg["entity_id"], POLICY_READ):
+        raise Unauthorized(entity_id=msg["entity_id"])
     map_data = _find_map_data(hass, msg["entity_id"])
     if map_data is None:
         connection.send_error(

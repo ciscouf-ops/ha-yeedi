@@ -8,30 +8,22 @@ from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_ACCOUNT_CREDENTIALS
+from .const import (
+    CONF_ACCOUNT_CREDENTIALS,
+    CONF_OVERRIDE_MQTT_URL,
+    CONF_OVERRIDE_REST_URL,
+)
 from .controller import YeediConfigEntry
+from .robot_log import REDACT_KEYS
 
 # Account and robot identifiers are personal: never in a file people attach to issues.
-TO_REDACT = {
+# The address of a self-hosted server can be a public one: only its kind is kept.
+TO_REDACT = REDACT_KEYS | {
     CONF_USERNAME,
     CONF_PASSWORD,
     CONF_ACCOUNT_CREDENTIALS,
-    "device_id",
-    "did",
-    "name",  # robot serial number
-    "resource",
-    "token",
-    "user_id",
-    "uid",
-    "mac",
-    "ip",
-    "ssid",
-    "homeId",
-    "sn",
-    "bssid",
-    "wifiName",
-    "toId",
-    "toRes",
+    CONF_OVERRIDE_REST_URL,
+    CONF_OVERRIDE_MQTT_URL,
 }
 
 
@@ -96,6 +88,11 @@ async def async_get_config_entry_diagnostics(
     controller = entry.runtime_data
     return {
         "entry": async_redact_data(dict(entry.data), TO_REDACT),
+        "server": {
+            "self_hosted": bool(entry.data.get(CONF_OVERRIDE_REST_URL)),
+            "mqtt": str(entry.data.get(CONF_OVERRIDE_MQTT_URL) or "").partition(":")[0]
+            or None,
+        },
         "robots": async_redact_data(
             [_device_dump(d, controller) for d in controller.devices], TO_REDACT
         ),

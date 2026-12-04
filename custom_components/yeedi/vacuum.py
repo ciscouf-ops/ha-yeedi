@@ -339,16 +339,23 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
                 if not isinstance(rooms, list):
                     rooms = str(rooms).split(",")
                 room_ids = [int(r) for r in rooms if str(r).strip().lstrip("-").isdigit()]
+                if not room_ids:  # an empty list would clean the whole home
+                    raise ServiceValidationError(
+                        translation_domain=DOMAIN, translation_key="rooms_required"
+                    )
                 self._plan(room_ids)
                 # CleanArea joins the list itself: never hand it a string.
                 await self._start_job(
                     area(CleanMode.SPOT_AREA, room_ids, int(params.get("cleanings", 1)))
                 )
             else:
-                coords = params["coordinates"]
+                coords = params.get("coordinates") or []
                 if not isinstance(coords, list):
                     coords = str(coords).split(",")
-                values = [int(round(float(v))) for v in coords]
+                try:
+                    values = [int(round(float(v))) for v in coords]
+                except (TypeError, ValueError):
+                    values = []
                 if len(values) != 4:
                     raise ServiceValidationError(
                         translation_domain=DOMAIN, translation_key="zone_four_values"
