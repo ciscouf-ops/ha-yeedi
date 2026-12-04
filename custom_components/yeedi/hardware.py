@@ -114,6 +114,8 @@ from .commands import (
     CleanOrCleanV2,
     CleanV2OrClean,
     EmptyDustbin,
+    GetCleanInfoJob,
+    GetCleanInfoV2Job,
     GetLifeSpanOrEach,
     GetMapInfoV2,
     GetMapTraceOrInfo,
@@ -236,7 +238,9 @@ def yeedi_950_capabilities(
                 ota=CapabilityEvent(OtaEvent, [GetOta()]),
                 volume=CapabilitySet(VolumeEvent, [GetVolume()], SetVolume),
             ),
-            state=CapabilityEvent(StateEvent, [GetChargeState(), GetCleanInfo()]),
+            # The clean info also tells the job (rooms, zone) for the map card;
+            # getCleanInfo_V2 if the robot does not know getCleanInfo.
+            state=CapabilityEvent(StateEvent, [GetChargeState(), GetCleanInfoJob()]),
             station=_station(act_start=act_start) if station else None,
             stats=CapabilityStats(
                 clean=CapabilityEvent(StatsEvent, [GetStats()]),
@@ -316,12 +320,21 @@ def _on_t90_omni(
         )
     types = life_spans if life_spans is not None else tuple(caps.life_span.types)
     life_span = replace(caps.life_span, types=types, get=[GetLifeSpanOrEach(types)])
+    # Same clean info, which also tells the job (rooms, zone) for the map card.
+    state = replace(
+        caps.state,
+        get=[
+            GetCleanInfoV2Job() if isinstance(command, GetCleanInfo) else command
+            for command in caps.state.get
+        ],
+    )
     return replace(
         info,
         capabilities=replace(
             caps,
             clean=replace(caps.clean, action=action),
             life_span=life_span,
+            state=state,
             station=station,
         ),
     )

@@ -2,12 +2,20 @@
 
 ## 0.2.15 (in progress)
 
+### Rooms and zones while the robot is paused (#9)
+- **Rooms or a zone picked while the robot is paused are now cleaned.** A robot sent back to its dock in the middle of a job keeps it paused, and deebot-client turned any start into a "resume" while paused, dropping the rooms: the robot carried on with its old job (one room asked, the two rooms of the job before cleaned). A room or zone cleaning is now always a new job: the robot's current job (cleaning, paused, or paused on its dock) is stopped first, then the new one starts. "Start" alone still resumes a paused job.
+- **Stop and pause sent again with the action alone** when a `clean_V2` robot refuses them as deebot-client words them (`content: {"type": ""}`), before falling back to `clean`, which the vac 2 pro ignores.
+- The robot state is asked with `getCleanInfo_V2` when a robot does not know `getCleanInfo`.
+
 ### Self-hosted server (Bumper, experimental)
-- **The integration can use a local [Bumper](https://github.com/MVladislav/bumper) server instead of the yeedi cloud** (#10, thanks @letigre2389). The setup now starts with a choice: *yeedi cloud* or *Local server (Bumper, experimental)*; only the second asks for the REST and MQTT addresses, with the same option names as Home Assistant's Ecovacs integration. Only tested with a yeedi vac max (`04z443`).
+- **The integration can use a local [Bumper](https://github.com/MVladislav/bumper) server instead of the yeedi cloud** (#10, thanks @letigre2389). The setup now starts with a choice: *yeedi cloud* or *Local server (Bumper, experimental)*; only the second asks for the REST and MQTT addresses, with the same option names as Home Assistant's Ecovacs integration. Only tested with a yeedi vac max (`04z443`). Nothing in the integration depends on the model: Bumper knows every yeedi class, and what differs from one robot to another (DNS, certificates, MQTT port) is set up in Bumper, see the README.
 - **Signing in again asks only for the password**; the country and a local server are kept.
 - A local server address that is not valid says so ("The self-hosted address is not valid") instead of an unexpected error.
+- **A local server that lists no robot says so in the log**, with what to check: a robot shows up there only once it has connected to the server.
 
 ### Map card
+- **The map shows what the robot really cleans**: the rooms (in their order) or the zone of its current job, as the robot reports them, also for a job started from the yeedi app or carried on after a pause. Before, it showed what the card had sent. The progress estimate follows the same rooms.
+- **Paused robot: picked rooms start a new job.** Once rooms are picked, the main button cleans them instead of "Resume", and the paused job's rooms are no longer drawn over the pick. A **Stop** button ends a paused job.
 - **Before the first cleaning, the card says the map comes with it**: the robot only sends the room outlines while it cleans, so a new install showed an empty map with no explanation (#8).
 - **"Last cleaning" says it the way people do**: minutes, hours today, "yesterday", then days, weeks, months, instead of "40 hours ago".
 - **"Last cleaning" no longer jumps to "a few hours ago" without a cleaning.** When it reconnects, the robot sends the stats of its last cleaning again, and the end time moved to that moment. The same stats sent again are now ignored.

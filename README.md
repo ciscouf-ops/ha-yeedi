@@ -77,21 +77,26 @@ Download `yeedi.zip` from the [latest release](https://github.com/ciscouf-ops/ha
 
 ### Self-hosted server (Bumper, experimental)
 
-The robot can talk to a local [Bumper](https://github.com/MVladislav/bumper) server instead of the yeedi cloud: yeedi robots use the same Ecovacs servers (`ecouser.net`), so Bumper can work for them as for a DEEBOT.
+The robot can talk to a local [Bumper](https://github.com/MVladislav/bumper) server instead of the yeedi cloud. Yeedi robots use the same Ecovacs servers (`ecouser.net`), and Bumper knows every yeedi model (they are in its product list).
 
-**Experimental: only tested with a yeedi vac max** (`04z443`, firmware 1.2.9). Bumper does not list any yeedi model, and newer robots or firmware may refuse its certificates. Keep the yeedi cloud unless you know you want this.
+**Experimental: only tested with a yeedi vac max** (`04z443`, firmware 1.2.9). No yeedi robot is on Bumper's compatibility page yet. Keep the yeedi cloud unless you know you want this.
 
-Set up Bumper and its DNS entries as its documentation describes. Then add the integration, choose **Local server (Bumper, experimental)** and fill in:
+Nothing in the integration depends on the model. What changes from one robot to another is set up in Bumper:
+
+1. **Run Bumper with its Docker setup and its nginx front**, as its documentation describes. Some robots send their MQTT on port **443**, where Bumper serves its web pages (the vac max uses `mq-ww.ecouser.net:443`); the nginx front passes it on to Bumper's MQTT port. Without it, point that name at a second address whose port 443 is forwarded to Bumper's port 8883.
+2. **DNS**: send `ecouser.net`, `ecouser.com`, `ecovacs.com` and `ecovacs.net`, with all their subdomains, to Bumper.
+3. **Certificates**: start with RSA (`CERT_KEY_TYPE=rsa`). Yeedi robots are built on older Ecovacs hardware, and the vac max did not accept Bumper's default (EC) certificates.
+4. **Restart the robot** and wait until it shows up in Bumper's web page (port 8007). Bumper only lists the robots that have connected to it, so Home Assistant finds nothing before that. A robot that never shows up may check the cloud's own certificate (pinning): nothing in Home Assistant can change that.
+
+Then add the integration, choose **Local server (Bumper, experimental)** and fill in:
 
 | Field | Example |
 |---|---|
 | REST address | `http://192.168.1.10:8007` |
-| MQTT address | `mqtts://192.168.1.10:8883` |
+| MQTT address | `mqtts://192.168.1.10:8883`, or `mqtt://192.168.1.10:1883` without TLS |
 | Verify the MQTT server certificate | off (Bumper signs its certificate with its own authority) |
 
 Bumper accepts any e-mail and any password of six or more characters. The option names are the same as in Home Assistant's Ecovacs integration.
-
-The vac max needed Bumper with RSA certificates (`CERT_KEY_TYPE=rsa`), and it sends its MQTT to `mq-ww.ecouser.net` on port **443**, where Bumper serves HTTPS: point that name at a second address whose port 443 is forwarded to Bumper's port 8883.
 
 ## Room and zone cleaning
 
@@ -172,7 +177,9 @@ show:                  # optional: everything is shown by default, hide what you
 
 *Left: `show: {trace: false, zone: false, suction: false, water: false, station: false, footer: false}`. Right: `show: {map: false, footer: false}`.*
 
-Parts you can hide with `show`: `name`, `status`, `battery`, `battery_percent` (the percentage next to the battery icon), `tanks` (station water alerts), `map`, `room_names`, `restrictions` (no-mop zones and virtual walls), `dock`, `robot`, `trace`, `buttons` (clean, pause, dock), `zone`, `suction`, `water`, `station`, `footer` (last cleaning or progress), and `history` (the last 3 cleanings, hidden unless you set `history: true`). The card editor has the same switches under "What the card shows". Without the map, the rooms show as buttons. The older `controls: false` still works.
+Parts you can hide with `show`: `name`, `status`, `battery`, `battery_percent` (the percentage next to the battery icon), `tanks` (station water alerts), `map`, `room_names`, `restrictions` (no-mop zones and virtual walls), `dock`, `robot`, `trace`, `buttons` (clean, pause, resume and stop, dock), `zone`, `suction`, `water`, `station`, `footer` (last cleaning or progress), and `history` (the last 3 cleanings, hidden unless you set `history: true`). The card editor has the same switches under "What the card shows". Without the map, the rooms show as buttons. The older `controls: false` still works.
+
+While the robot cleans, or is paused, the map shows the rooms (in their order) or the zone of the job the robot reports, wherever it was started. Rooms picked while the robot is paused start a new job: the paused one is stopped first.
 
 Room names come, in this order, from `room_names`, from the Home Assistant area each room is associated with (vacuum entity settings → segments), and from the robot.
 

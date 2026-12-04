@@ -145,7 +145,9 @@ class YeediConfigFlow(ConfigFlow, domain=DOMAIN):
                     **mqtt_kwargs(self._input),
                 )
             )
-        except ValueError:
+        except (ValueError, MqttError):
+            # deebot-client raises MqttError for an address without mqtt:// or mqtts://
+            # or without a host name, ValueError for one it cannot read at all.
             if not mqtt_kwargs(self._input):
                 _LOGGER.exception("Unexpected exception in the MQTT settings")
                 return {"base": "unknown"}

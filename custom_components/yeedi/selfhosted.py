@@ -29,7 +29,10 @@ def mqtt_kwargs(config: Mapping[str, Any]) -> dict[str, Any]:
     if not url:
         return {}
     kwargs: dict[str, Any] = {"override_mqtt_url": url}
-    if not config.get(CONF_VERIFY_MQTT_CERTIFICATE, True):
+    if not config.get(CONF_VERIFY_MQTT_CERTIFICATE, True) and url.lower().startswith(
+        "mqtts:"
+    ):
         # Bumper uses its own certificate authority, which nothing trusts by default.
+        # Only for mqtts://: deebot-client would otherwise speak TLS to a plain mqtt:// port.
         kwargs["ssl_context"] = get_default_no_verify_context()
     return kwargs

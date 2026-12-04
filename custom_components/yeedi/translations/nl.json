@@ -20,7 +20,7 @@
       },
       "self_hosted": {
         "title": "Lokale server (Bumper)",
-        "description": "Experimenteel, alleen getest met een yeedi vac max. Nieuwere robots kunnen een lokale server weigeren.",
+        "description": "Experimenteel, alleen getest met een yeedi vac max. De robot moet al op de webpagina van Bumper staan (poort 8007). Nieuwere robots kunnen een lokale server weigeren.",
         "data": {
           "username": "E-mail",
           "password": "Wachtwoord",

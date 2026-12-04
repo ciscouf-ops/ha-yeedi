@@ -57,6 +57,11 @@ module.exports = {
     }),
     data: map(),
   },
+  // Paused on a job of two rooms that the robot reports (issue #9).
+  vac2_paused: {
+    entities: base('paused', {}),
+    data: map({ state: 'paused', job: { kind: 'spotArea', rooms: [1, 3], zones: [], paused: true } }),
+  },
   hybrid: {
     entities: base('docked', {}),
     data: map({ rooms: ROOMS.map((r) => ({ ...r, outline: [] })) }),

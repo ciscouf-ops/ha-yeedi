@@ -13,13 +13,21 @@ after every ``getMapInfo_V2``. ``OnYeediMapInfoV2`` reads them.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 import json
 import logging
+import re
 from typing import TYPE_CHECKING, Any
 
 from deebot_client.commands import StationAction as _StationAction
 from deebot_client.commands.json import station_action
-from deebot_client.commands.json.clean import Clean, CleanArea, CleanAreaV2, CleanV2
+from deebot_client.commands.json.clean import (
+    Clean,
+    CleanArea,
+    CleanAreaV2,
+    CleanV2,
+    GetCleanInfo,
+)
 from deebot_client.commands.json.common import (
     ExecuteCommand,
     JsonCommandWithMessageHandling,
@@ -27,17 +35,20 @@ from deebot_client.commands.json.common import (
 from deebot_client.commands.json.life_span import GetLifeSpan
 from deebot_client.commands.json.map import GetMapSet, GetMapTrace
 from deebot_client.events import LifeSpan, MapSetType
+from deebot_client.events.base import Event
 from deebot_client.events.map import CachedMapInfoEvent, Map, MapSubsetEvent
 from deebot_client.message import HandlingResult, HandlingState, MessageBodyDataDict
 from deebot_client.messages.json.map import OnMapInfoV2
+from deebot_client.models import CleanAction
 from deebot_client.rs.map import RotationAngle
 from deebot_client.rs.util import decompress_base64_data
 
 if TYPE_CHECKING:
+    from deebot_client.authentication import Authenticator
     from deebot_client.command import Command
     from deebot_client.commands import StationAction
     from deebot_client.event_bus import EventBus
-    from deebot_client.models import CleanAction, CleanMode
+    from deebot_client.models import ApiDeviceInfo, CleanMode
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -265,6 +276,35 @@ class StationActionOrEmptyDustbin(_WithFallback, station_action.StationAction):
         return None
 
 
+class _NewJob:
+    """Mixin, first in the bases of an area cleaning: a new job, never a resume.
+
+    deebot-client sends ``resume`` instead of ``start`` while the robot is paused, and
+    the rooms or the zone are dropped: the robot carried on with its paused job instead
+    (issue #9: one room asked, the two rooms of the job before cleaned). The vacuum
+    stops the paused job first (``YeediVacuum._start_job``), then this starts the new one.
+    """
+
+    async def _execute(
+        self,
+        authenticator: Authenticator,
+        device_info: ApiDeviceInfo,
+        event_bus: EventBus,
+    ) -> tuple[HandlingResult, dict[str, Any]]:
+        # Clean._execute is the one that swaps start for resume: skip it.
+        return await super(Clean, self)._execute(  # type: ignore[misc]
+            authenticator, device_info, event_bus
+        )
+
+
+class _CleanArea(_NewJob, CleanArea):
+    """``clean`` area cleaning, as a new job."""
+
+
+class _CleanAreaV2(_NewJob, CleanAreaV2):
+    """``clean_V2`` area cleaning, as a new job."""
+
+
 class CleanOrCleanV2(_WithFallback, Clean):
     """``clean``, or ``clean_V2`` on the robots that only know the latter."""
 
@@ -276,7 +316,7 @@ class CleanOrCleanV2(_WithFallback, Clean):
         return CleanV2(self._action)
 
 
-class CleanAreaOrCleanAreaV2(_WithFallback, CleanArea):
+class CleanAreaOrCleanAreaV2(_NewJob, _WithFallback, CleanArea):
     """Area cleaning with ``clean``, or with ``clean_V2``."""
 
     def __init__(
@@ -286,21 +326,53 @@ class CleanAreaOrCleanAreaV2(_WithFallback, CleanArea):
         self._area_args = (mode, list(area), cleanings)
 
     def _fallback(self) -> Command:
-        return CleanAreaV2(*self._area_args)
+        return _CleanAreaV2(*self._area_args)
+
+
+class _BareCleanV2OrClean(_WithFallback, CleanV2):
+    """Stop, pause or resume as ``clean_V2`` with the action alone, or with ``clean``.
+
+    deebot-client adds ``content: {"type": ""}``; ecovacs-deebot.js sends the action
+    alone, and a robot that checks the type (the vac 2 pro answers "unknow type" to a
+    type it does not know) may only take that.
+    """
+
+    _FALLBACK_CODES = (_NOT_SUPPORTED, _UNKNOWN_TYPE)
+
+    def __init__(self, action: CleanAction) -> None:
+        super().__init__(action)
+        self._action = action
+
+    def _get_args(self, action: CleanAction) -> dict[str, Any]:
+        args = super()._get_args(action)
+        if action is not CleanAction.START:
+            args.pop("content", None)
+        return args
+
+    def _fallback(self) -> Command:
+        return Clean(self._action)
 
 
 class CleanV2OrClean(_WithFallback, CleanV2):
-    """``clean_V2`` first (recent robots), or ``clean`` (unknown models)."""
+    """``clean_V2`` first (recent robots), or ``clean`` (unknown models).
+
+    A stop, pause or resume refused as deebot-client words it is sent again with the
+    action alone (``_BareCleanV2OrClean``) before falling back to ``clean``.
+    """
+
+    _FALLBACK_CODES = (_NOT_SUPPORTED, _UNKNOWN_TYPE)
 
     def __init__(self, action: CleanAction) -> None:
         super().__init__(action)
         self._action = action
 
     def _fallback(self) -> Command:
-        return Clean(self._action)
+        if self._action is CleanAction.START:
+            return Clean(self._action)
+        return _BareCleanV2OrClean(self._action)
 
 
-class CleanAreaV2OrCleanArea(_WithFallback, CleanAreaV2):
+class CleanAreaV2OrCleanArea(_NewJob, _WithFallback, CleanAreaV2):
     """Area cleaning with ``clean_V2`` first, or with ``clean``."""
 
     def __init__(
@@ -310,7 +382,7 @@ class CleanAreaV2OrCleanArea(_WithFallback, CleanAreaV2):
         self._area_args = (mode, list(area), cleanings)
 
     def _fallback(self) -> Command:
-        return CleanArea(*self._area_args)
+        return _CleanArea(*self._area_args)
 
 
 class RoomsFreeCleanV2OrCleanArea(CleanAreaV2OrCleanArea):
@@ -442,3 +514,115 @@ class GetMapTraceOrInfo(GetMapTrace):
         if "totalCount" not in data and "infoSize" in data:
             return HandlingResult.success()
         return super()._handle_body_data_dict(event_bus, data)
+
+
+@dataclass(frozen=True)
+class CleanJobEvent(Event):
+    """The cleaning job the robot reports in its clean info.
+
+    ``active`` is False when the robot has no job. ``kind`` is the robot's own type
+    (``auto``, ``spotArea``, ``freeClean``, ``customArea``...), ``rooms`` and ``zones``
+    what it is cleaning, when it says so, and ``motion`` its ``motionState``
+    (``working``, ``pause``, ``goCharging``...). A paused job stays the robot's job,
+    also once it is back on its dock: its next start carries on with it.
+    """
+
+    active: bool
+    kind: str | None = None
+    motion: str | None = None
+    rooms: tuple[int, ...] = ()
+    zones: tuple[tuple[float, ...], ...] = ()
+
+
+_INT = re.compile(r"-?\d+")
+
+
+def clean_job(data: Any) -> CleanJobEvent | None:
+    """Read the job from a ``getCleanInfo``/``getCleanInfo_V2`` answer (or push).
+
+    Older robots give ``cleanState: {"type": "spotArea", "content": "2,3"}``, recent
+    ones ``cleanState: {"content": {"type": "spotArea", "value": "2,3"}}`` (or the type
+    in ``content.subContent``). ``freeClean`` lists ``<passes>,<room>`` pairs joined with
+    ``;``, ``customArea`` the corners of each zone, in millimetres.
+    """
+    if not isinstance(data, dict) or "state" not in data:
+        return None
+    if data.get("state") not in ("clean", "washing"):
+        return CleanJobEvent(active=False)
+    clean_state = data.get("cleanState")
+    if not isinstance(clean_state, dict):
+        clean_state = {}
+    kind = clean_state.get("type")
+    value: Any = None
+    content = clean_state.get("content")
+    if isinstance(content, dict):
+        sub = content.get("subContent")
+        sub = sub if isinstance(sub, dict) else {}
+        kind = content.get("type") or sub.get("type") or kind
+        value = content.get("value", sub.get("value"))
+    elif content not in (None, ""):
+        value = content
+    text = "" if value is None else str(value)
+    rooms: list[int] = []
+    zones: list[tuple[float, ...]] = []
+    if kind == "spotArea":
+        rooms = [int(r) for r in _INT.findall(text)]
+    elif kind == "freeClean":
+        for item in text.split(";"):
+            rooms += [int(r) for r in _INT.findall(item)[1:]]  # the passes come first
+    elif kind == "customArea":
+        for item in text.split(";"):
+            try:
+                corners = tuple(float(v) for v in item.split(","))
+            except ValueError:
+                continue
+            if len(corners) == 4:
+                zones.append(corners)
+    motion = clean_state.get("motionState")
+    return CleanJobEvent(
+        active=True,
+        kind=kind if isinstance(kind, str) else None,
+        motion=motion if isinstance(motion, str) else None,
+        rooms=tuple(rooms),
+        zones=tuple(zones),
+    )
+
+
+def notify_clean_job(event_bus: EventBus, data: Any) -> None:
+    """Tell the job read from a clean info; never in the way of the state itself."""
+    try:
+        if (job := clean_job(data)) is not None:
+            event_bus.notify(job)
+    except Exception:  # noqa: BLE001
+        _LOGGER.debug("Could not read the cleaning job from %s", data, exc_info=True)
+
+
+class GetCleanInfoJob(_WithFallback, GetCleanInfo):
+    """``getCleanInfo``, which also tells the job (``CleanJobEvent``).
+
+    A robot that only knows ``getCleanInfo_V2`` gets that one instead.
+    """
+
+    def __init__(self, *, fallback: bool = True) -> None:
+        super().__init__()
+        self._with_fallback = fallback
+
+    @classmethod
+    def _handle_body_data_dict(
+        cls, event_bus: EventBus, data: dict[str, Any]
+    ) -> HandlingResult:
+        result = super()._handle_body_data_dict(event_bus, data)
+        notify_clean_job(event_bus, data)
+        return result
+
+    def _fallback(self) -> Command | None:
+        return GetCleanInfoV2Job(fallback=False) if self._with_fallback else None
+
+
+class GetCleanInfoV2Job(GetCleanInfoJob):
+    """``getCleanInfo_V2`` (recent robots), or ``getCleanInfo``; also tells the job."""
+
+    NAME = "getCleanInfo_V2"
+
+    def _fallback(self) -> Command | None:
+        return GetCleanInfoJob(fallback=False) if self._with_fallback else None

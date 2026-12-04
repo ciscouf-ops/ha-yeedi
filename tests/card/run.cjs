@@ -68,6 +68,29 @@ function eq(a, b, what) { if (norm(a) !== norm(b)) throw new Error(`${what}: ${n
     await page.close();
   });
 
+  await test('paused: the robot\'s job, Resume and Stop; picked rooms start a new job', async () => {
+    const stopPage = (await open(browser, 'vac2_paused')).page;
+    await stopPage.evaluate(() => document.querySelector('yeedi-map-card').shadowRoot.querySelector('[data-act="stop"]').click());
+    eq((await stopPage.evaluate(() => window.calls)).some((c) => c[1] === 'stop'), true, 'stop sent');
+    await stopPage.close();
+    const { page } = await open(browser, 'vac2_paused');
+    eq(await root(page, 'path.selring'), 2, 'rooms of the paused job');
+    eq(await root(page, 'circle.badge.job'), 2, 'order of the paused job');
+    eq(await root(page, '[data-act="resume"]'), 1, 'resume');
+    eq(await root(page, '[data-act="stop"]'), 1, 'stop');
+    await page.evaluate(() => document.querySelector('yeedi-map-card').shadowRoot.querySelector('path.room[data-room="2"]').dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })));
+    await page.waitForTimeout(30);
+    eq(await root(page, '[data-act="resume"]'), 0, 'no resume once rooms are picked');
+    eq(await root(page, '[data-act="stop"]'), 0, 'no stop once rooms are picked');
+    eq(await root(page, 'circle.badge.job'), 0, 'only the pick is shown');
+    eq(await root(page, 'path.selring'), 1, 'ring of the pick');
+    await page.evaluate(() => document.querySelector('yeedi-map-card').shadowRoot.querySelector('[data-act="clean"]').click());
+    const calls = await page.evaluate(() => window.calls);
+    const rooms = calls.find((c) => c[2] && c[2].params && c[2].params.rooms);
+    eq(rooms && rooms[2].params.rooms, '2', 'new rooms sent');
+    await page.close();
+  });
+
   await test('M16: water slider, tank alert, station row', async () => {
     const { page } = await open(browser, 'm16');
     eq(await root(page, '.wrange'), 1, 'slider');

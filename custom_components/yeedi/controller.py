@@ -38,6 +38,7 @@ from homeassistant.helpers import aiohttp_client, device_registry as dr
 
 from .auth import YeediAuthenticator, create_yeedi_rest_config
 from .const import CONF_ACCOUNT_CREDENTIALS, DOMAIN
+from .device import YeediDevice
 from .selfhosted import mqtt_kwargs, rest_url
 from .hardware import experimental_device_info, register_yeedi_models
 from .map_data import YeediMapData
@@ -61,6 +62,7 @@ class YeediController:
         self.suction: dict[str, YeediSuction] = {}
         self._unsubscribe_device_events: list[Callable[[], None]] = []
         self._device_id = config[CONF_DEVICE_ID]
+        self._self_hosted = rest_url(config) is not None
         country = config[CONF_COUNTRY]
 
         register_yeedi_models()
@@ -118,7 +120,9 @@ class YeediController:
             ]
             if mqtt_infos:
                 mqtt = await self._get_mqtt_client()
-                mqtt_devices = [Device(info, self._authenticator) for info in mqtt_infos]
+                mqtt_devices = [
+                    YeediDevice(info, self._authenticator) for info in mqtt_infos
+                ]
                 async with asyncio.TaskGroup() as tg:
 
                     async def _init(device: Device) -> None:
@@ -148,6 +152,17 @@ class YeediController:
                     raise ConfigEntryNotReady(
                         translation_domain=DOMAIN, translation_key="setup_error"
                     )
+
+            if not mqtt_infos and not devices.xmpp and not devices.not_supported:
+                if self._self_hosted:
+                    _LOGGER.warning(
+                        "The local server lists no robot. A robot shows up there once it"
+                        " has connected to it: check that its DNS points to the server and"
+                        " that it accepts the server's certificates (see the README,"
+                        " Self-hosted server). Then reload the integration."
+                    )
+                else:
+                    _LOGGER.warning("No robot found in the yeedi account")
 
             for device_config in devices.xmpp + [
                 d for d in devices.not_supported if d not in experimental

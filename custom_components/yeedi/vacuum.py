@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Mapping
 import logging
 import time
@@ -33,6 +34,7 @@ import voluptuous as vol
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util import slugify
 
+from .commands import CleanJobEvent
 from .const import DOMAIN
 from .controller import YeediConfigEntry
 from .entity import YeediEntity
@@ -48,6 +50,11 @@ ATTR_ZONE = "zone"
 SERVICE_CLEAN_ROOMS = "clean_rooms"
 SERVICE_CLEAN_ZONE = "clean_zone"
 MIN_ZONE_SIDE_M = 1.0  # the robot does a thinner zone in one straight line
+# A job the robot has (cleaning, paused, on its way back) is stopped before a new room
+# or zone cleaning; the new one is sent once the robot says it stopped, or after this.
+_STOP_WAIT_S = 3.0
+_STOP_POLL_S = 0.2
+_JOB_STATES = (State.CLEANING, State.PAUSED, State.RETURNING)
 
 
 def _min_side(a: float, b: float, minimum: float) -> tuple[float, float]:
@@ -134,6 +141,7 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
         self._map_data = map_data
         self._rooms: RoomsEvent | None = None
         self._maps: dict[str, Map] = {}
+        self._job: CleanJobEvent | None = None
         self._error: str | None = None
         self._error_check: float | None = None
         if suction.supported:
@@ -183,6 +191,11 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
             self.async_write_ha_state()
 
         self._subscribe(self._capability.error.event, on_error)
+
+        async def on_job(event: CleanJobEvent) -> None:
+            self._job = event
+
+        self._subscribe(CleanJobEvent, on_job)
 
         if self._suction.supported:
 
@@ -253,6 +266,33 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
     async def _clean_command(self, action: CleanAction) -> None:
         await self._device.execute_command(self._capability.clean.action.command(action))
 
+    def _has_job(self) -> bool:
+        """Does the robot have a job: cleaning, paused, going back, or paused on its dock?"""
+        state = self._device.events.get_last_event(StateEvent)
+        if state is not None and state.state in _JOB_STATES:
+            return True
+        # Docked or idle with a job the robot still reports: a paused one. A job it
+        # reports as "working" while docked is an old report, not a job.
+        return (
+            self._job is not None and self._job.active and self._job.motion != "working"
+        )
+
+    async def _start_job(self, command: Any) -> None:
+        """Start a room or zone cleaning as a new job.
+
+        A robot keeps a paused job (also once sent back to its dock) and a start carries
+        on with it (issue #9: one room asked, the two rooms of the job before cleaned).
+        Its job is stopped first, as the app ends the current task before a new one.
+        """
+        if self._has_job():
+            _LOGGER.debug("Stopping the robot's current job before the new one")
+            await self._clean_command(CleanAction.STOP)
+            self._device.events.request_refresh(StateEvent)
+            deadline = time.monotonic() + _STOP_WAIT_S
+            while self._has_job() and time.monotonic() < deadline:
+                await asyncio.sleep(_STOP_POLL_S)
+        await self._device.execute_command(command)
+
     async def async_locate(self, **kwargs: Any) -> None:
         """Make the robot play a sound."""
         await self._device.execute_command(self._capability.play_sound.execute())
@@ -287,7 +327,7 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
                 room_ids = [int(r) for r in rooms if str(r).strip().lstrip("-").isdigit()]
                 self._plan(room_ids)
                 # CleanArea joins the list itself: never hand it a string.
-                await self._device.execute_command(
+                await self._start_job(
                     area(CleanMode.SPOT_AREA, room_ids, int(params.get("cleanings", 1)))
                 )
             else:
@@ -300,7 +340,7 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
                         translation_domain=DOMAIN, translation_key="zone_four_values"
                     )
                 self._plan([])
-                await self._device.execute_command(
+                await self._start_job(
                     area(CleanMode.CUSTOM_AREA, values, int(params.get("cleanings", 1)))
                 )
             return
@@ -333,7 +373,7 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
         area = self._area_capability()
         room_ids = [self._room_id(r) for r in rooms]
         self._plan(room_ids)
-        await self._device.execute_command(area(CleanMode.SPOT_AREA, room_ids, cleanings))
+        await self._start_job(area(CleanMode.SPOT_AREA, room_ids, cleanings))
 
     async def async_clean_zone(self, zone: list[float], cleanings: int = 1) -> None:
         """Action yeedi.clean_zone: clean a rectangle given in metres [x1, y1, x2, y2]."""
@@ -346,7 +386,7 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
         min_y, max_y = _min_side(y1, y2, MIN_ZONE_SIDE_M)
         coords = [int(round(v * 1000)) for v in (min_x, min_y, max_x, max_y)]
         self._plan([])
-        await self._device.execute_command(area(CleanMode.CUSTOM_AREA, coords, cleanings))
+        await self._start_job(area(CleanMode.CUSTOM_AREA, coords, cleanings))
 
     def _get_segments(self) -> list[Segment]:
         if self._rooms is None:
@@ -380,6 +420,6 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
         if TYPE_CHECKING:
             assert self._capability.clean.action.area is not None
         self._plan(room_ids)
-        await self._device.execute_command(
+        await self._start_job(
             self._capability.clean.action.area(CleanMode.SPOT_AREA, room_ids, 1)
         )

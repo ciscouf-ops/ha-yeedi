@@ -20,7 +20,7 @@
       },
       "self_hosted": {
         "title": "Lokaler Server (Bumper)",
-        "description": "Experimentell, nur mit einem yeedi vac max getestet. Neuere Roboter lehnen einen lokalen Server möglicherweise ab.",
+        "description": "Experimentell, nur mit einem yeedi vac max getestet. Der Roboter muss bereits auf der Webseite von Bumper erscheinen (Port 8007). Neuere Roboter lehnen einen lokalen Server möglicherweise ab.",
         "data": {
           "username": "E-Mail",
           "password": "Passwort",

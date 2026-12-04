@@ -20,7 +20,7 @@
       },
       "self_hosted": {
         "title": "Local server (Bumper)",
-        "description": "Experimental, only tested with a yeedi vac max. Newer robots may refuse a local server.",
+        "description": "Experimental, only tested with a yeedi vac max. The robot must already show up in Bumper's web page (port 8007). Newer robots may refuse a local server.",
         "data": {
           "username": "E-mail",
           "password": "Password",

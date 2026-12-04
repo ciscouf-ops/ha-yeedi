@@ -40,7 +40,7 @@ from deebot_client.models import State
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.storage import Store
 
-from .commands import _cut_short, _room_outlines
+from .commands import CleanJobEvent, _cut_short, _room_outlines
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -198,6 +198,8 @@ class YeediMapData:
         # home, [] = a zone: no room estimate), the room the robot is in, the time
         # spent in each room and the order they were entered.
         self._plan: list[int] | None = None
+        # The job the robot reports (rooms, zones), shown by the card; None without one.
+        self._job: CleanJobEvent | None = None
         self._room_id: int | None = None
         self._room_time: dict[int, float] = {}
         self._room_order: list[int] = []
@@ -267,6 +269,7 @@ class YeediMapData:
             events.subscribe(CachedMapInfoEvent, self._on_map_info),
             events.subscribe(MapInfoEvent, self._on_outlines),
             events.subscribe(StatsEvent, self._on_stats),
+            events.subscribe(CleanJobEvent, self._on_job),
         ]
 
     def stop(self) -> None:
@@ -383,6 +386,24 @@ class YeediMapData:
         if event.state in (State.DOCKED, State.IDLE) and previous in _MOVING + (State.PAUSED,):
             self._record(event.state)
         self._schedule_notify()
+
+    async def _on_job(self, event: CleanJobEvent) -> None:
+        """The job the robot reports: what it really cleans, wherever it was started.
+
+        It also corrects the plan of the progress estimate (a job started from the app
+        or carried on after a pause is not the one Home Assistant last sent).
+        """
+        job = event if event.active else None
+        if job is not None:
+            if job.rooms:
+                self._plan = list(job.rooms)
+            elif job.zones:
+                self._plan = []
+            elif job.kind == "auto":
+                self._plan = None
+        if job != self._job:
+            self._job = job
+            self._schedule_notify()
 
     async def _on_stats(self, event: StatsEvent) -> None:
         if self._state in _MOVING + (State.PAUSED,) and event.area:
@@ -656,6 +677,14 @@ class YeediMapData:
             "trace_start": self._trace_start,
             "state": self._state.name.lower() if self._state is not None else None,
             "progress": self.estimate(),
+            "job": None
+            if self._job is None
+            else {
+                "kind": self._job.kind,
+                "rooms": list(self._job.rooms),
+                "zones": [list(z) for z in self._job.zones],
+                "paused": self._job.motion == "pause",
+            },
             "history": self.history[:5],
             "updated": self._updated,
         }

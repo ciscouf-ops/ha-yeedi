@@ -21,7 +21,7 @@ const CARD_VERSION = '0.2.15b5';
 const TEXT = {
   en: {
     clean: 'Clean', clean_all: 'Clean everything', clean_rooms: (n) => `Clean ${n} room${n > 1 ? 's' : ''}`, pause: 'Pause',
-    resume: 'Resume', dock: 'Dock', clear: 'Clear', last_clean: 'Last cleaning', history: 'Recent cleanings', zone: 'Zone', clean_zone: 'Clean the zone', zone_help: 'Draw a rectangle on the map.', no_map: 'Waiting for the map…',
+    resume: 'Resume', stop: 'Stop', dock: 'Dock', clear: 'Clear', last_clean: 'Last cleaning', history: 'Recent cleanings', zone: 'Zone', clean_zone: 'Clean the zone', zone_help: 'Draw a rectangle on the map.', no_map: 'Waiting for the map…',
     no_outline: 'The robot did not send the outline of the rooms: choose them below.', map_hint: 'The map shows up during the first cleaning.',
     not_yeedi: 'This entity is not a yeedi vacuum.', fan: 'Suction', water: 'Water', station: 'Station', st_empty: 'Empty', st_wash: 'Wash', st_dry: 'Dry', clean_empty: 'Clean water empty', dirty_full: 'Dirty water full', mop_only_short: 'Off',
     states: { cleaning: 'Cleaning', returning: 'Returning to the dock', docked: 'Docked',
@@ -30,7 +30,7 @@ const TEXT = {
   },
   fr: {
     clean: 'Nettoyer', clean_all: 'Nettoyer tout', clean_rooms: (n) => `Nettoyer ${n} pièce${n > 1 ? 's' : ''}`, pause: 'Pause',
-    resume: 'Reprendre', dock: 'Base', clear: 'Effacer', last_clean: 'Dernier nettoyage', history: 'Derniers nettoyages', zone: 'Zone', clean_zone: 'Nettoyer la zone', zone_help: 'Trace un rectangle sur le plan.', no_map: 'En attente de la carte…',
+    resume: 'Reprendre', stop: 'Arrêter', dock: 'Base', clear: 'Effacer', last_clean: 'Dernier nettoyage', history: 'Derniers nettoyages', zone: 'Zone', clean_zone: 'Nettoyer la zone', zone_help: 'Trace un rectangle sur le plan.', no_map: 'En attente de la carte…',
     no_outline: "Le robot n'a pas envoyé le contour des pièces : choisis-les ci-dessous.", map_hint: 'La carte apparaît pendant le premier nettoyage.',
     not_yeedi: "Cette entité n'est pas un aspirateur yeedi.", fan: 'Aspiration', water: 'Eau', station: 'Station', st_empty: 'Vider', st_wash: 'Laver', st_dry: 'Sécher', clean_empty: 'Eau propre vide', dirty_full: 'Eau sale pleine', mop_only_short: 'Coupée',
     states: { cleaning: 'Nettoyage', returning: 'Retour à la base', docked: 'Sur la base',
@@ -39,7 +39,7 @@ const TEXT = {
   },
   de: {
     clean: 'Reinigen', clean_all: 'Alles reinigen', clean_rooms: (n) => `${n} ${n > 1 ? 'Räume' : 'Raum'} reinigen`, pause: 'Pause',
-    resume: 'Fortsetzen', dock: 'Station', clear: 'Zurücksetzen', last_clean: 'Letzte Reinigung', history: 'Letzte Reinigungen', zone: 'Zone', clean_zone: 'Zone reinigen', zone_help: 'Ziehe ein Rechteck auf der Karte.', no_map: 'Warte auf die Karte…',
+    resume: 'Fortsetzen', stop: 'Beenden', dock: 'Station', clear: 'Zurücksetzen', last_clean: 'Letzte Reinigung', history: 'Letzte Reinigungen', zone: 'Zone', clean_zone: 'Zone reinigen', zone_help: 'Ziehe ein Rechteck auf der Karte.', no_map: 'Warte auf die Karte…',
     no_outline: 'Der Roboter hat keine Raumumrisse gesendet: wähle die Räume unten aus.', map_hint: 'Die Karte erscheint während der ersten Reinigung.',
     not_yeedi: 'Diese Entität ist kein yeedi-Staubsauger.', fan: 'Saugkraft', water: 'Wasser', station: 'Station', st_empty: 'Leeren', st_wash: 'Waschen', st_dry: 'Trocknen', clean_empty: 'Frischwasser leer', dirty_full: 'Schmutzwasser voll', mop_only_short: 'Aus',
     states: { cleaning: 'Reinigt', returning: 'Rückkehr zur Station', docked: 'An der Station',
@@ -48,7 +48,7 @@ const TEXT = {
   },
   es: {
     clean: 'Limpiar', clean_all: 'Limpiar todo', clean_rooms: (n) => `Limpiar ${n} habitaci${n > 1 ? 'ones' : 'ón'}`, pause: 'Pausa',
-    resume: 'Reanudar', dock: 'Base', clear: 'Borrar', last_clean: 'Última limpieza', history: 'Últimas limpiezas', zone: 'Zona', clean_zone: 'Limpiar la zona', zone_help: 'Dibuja un rectángulo en el mapa.', no_map: 'Esperando el mapa…',
+    resume: 'Reanudar', stop: 'Detener', dock: 'Base', clear: 'Borrar', last_clean: 'Última limpieza', history: 'Últimas limpiezas', zone: 'Zona', clean_zone: 'Limpiar la zona', zone_help: 'Dibuja un rectángulo en el mapa.', no_map: 'Esperando el mapa…',
     no_outline: 'El robot no envió el contorno de las habitaciones: elígelas abajo.', map_hint: 'El mapa aparece durante la primera limpieza.',
     not_yeedi: 'Esta entidad no es una aspiradora yeedi.', fan: 'Succión', water: 'Agua', station: 'Estación', st_empty: 'Vaciar', st_wash: 'Lavar', st_dry: 'Secar', clean_empty: 'Agua limpia vacía', dirty_full: 'Agua sucia llena', mop_only_short: 'Apagada',
     states: { cleaning: 'Limpiando', returning: 'Volviendo a la base', docked: 'En la base',
@@ -57,7 +57,7 @@ const TEXT = {
   },
   it: {
     clean: 'Pulisci', clean_all: 'Pulisci tutto', clean_rooms: (n) => `Pulisci ${n} stanz${n > 1 ? 'e' : 'a'}`, pause: 'Pausa',
-    resume: 'Riprendi', dock: 'Base', clear: 'Annulla', last_clean: 'Ultima pulizia', history: 'Ultime pulizie', zone: 'Zona', clean_zone: 'Pulisci la zona', zone_help: 'Disegna un rettangolo sulla mappa.', no_map: 'In attesa della mappa…',
+    resume: 'Riprendi', stop: 'Termina', dock: 'Base', clear: 'Annulla', last_clean: 'Ultima pulizia', history: 'Ultime pulizie', zone: 'Zona', clean_zone: 'Pulisci la zona', zone_help: 'Disegna un rettangolo sulla mappa.', no_map: 'In attesa della mappa…',
     no_outline: 'Il robot non ha inviato il contorno delle stanze: scegline qui sotto.', map_hint: 'La mappa compare durante la prima pulizia.',
     not_yeedi: 'Questa entità non è un aspirapolvere yeedi.', fan: 'Aspirazione', water: 'Acqua', station: 'Stazione', st_empty: 'Svuota', st_wash: 'Lava', st_dry: 'Asciuga', clean_empty: 'Acqua pulita vuota', dirty_full: 'Acqua sporca piena', mop_only_short: 'Spenta',
     states: { cleaning: 'Pulizia', returning: 'Ritorno alla base', docked: 'Alla base',
@@ -66,7 +66,7 @@ const TEXT = {
   },
   nl: {
     clean: 'Schoonmaken', clean_all: 'Alles schoonmaken', clean_rooms: (n) => `${n} ${n > 1 ? 'kamers' : 'kamer'} schoonmaken`, pause: 'Pauze',
-    resume: 'Hervatten', dock: 'Station', clear: 'Wissen', last_clean: 'Laatste schoonmaakbeurt', history: 'Recente schoonmaakbeurten', zone: 'Zone', clean_zone: 'Zone schoonmaken', zone_help: 'Teken een rechthoek op de kaart.', no_map: 'Wachten op de kaart…',
+    resume: 'Hervatten', stop: 'Stoppen', dock: 'Station', clear: 'Wissen', last_clean: 'Laatste schoonmaakbeurt', history: 'Recente schoonmaakbeurten', zone: 'Zone', clean_zone: 'Zone schoonmaken', zone_help: 'Teken een rechthoek op de kaart.', no_map: 'Wachten op de kaart…',
     no_outline: 'De robot heeft geen omtrek van de kamers gestuurd: kies ze hieronder.', map_hint: 'De kaart verschijnt tijdens de eerste schoonmaakbeurt.',
     not_yeedi: 'Deze entiteit is geen yeedi-stofzuiger.', fan: 'Zuigkracht', water: 'Water', station: 'Station', st_empty: 'Legen', st_wash: 'Wassen', st_dry: 'Drogen', clean_empty: 'Schoon water leeg', dirty_full: 'Vuil water vol', mop_only_short: 'Uit',
     states: { cleaning: 'Schoonmaken', returning: 'Terug naar het station', docked: 'In het station',
@@ -75,7 +75,7 @@ const TEXT = {
   },
   pl: {
     clean: 'Sprzątaj', clean_all: 'Posprzątaj wszystko', clean_rooms: (n) => `Posprzątaj ${n} ${n === 1 ? 'pomieszczenie' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'pomieszczenia' : 'pomieszczeń')}`, pause: 'Pauza',
-    resume: 'Wznów', dock: 'Stacja', clear: 'Wyczyść', last_clean: 'Ostatnie sprzątanie', history: 'Ostatnie sprzątania', zone: 'Strefa', clean_zone: 'Posprzątaj strefę', zone_help: 'Narysuj prostokąt na mapie.', no_map: 'Oczekiwanie na mapę…',
+    resume: 'Wznów', stop: 'Zakończ', dock: 'Stacja', clear: 'Wyczyść', last_clean: 'Ostatnie sprzątanie', history: 'Ostatnie sprzątania', zone: 'Strefa', clean_zone: 'Posprzątaj strefę', zone_help: 'Narysuj prostokąt na mapie.', no_map: 'Oczekiwanie na mapę…',
     no_outline: 'Robot nie przesłał obrysu pomieszczeń: wybierz je poniżej.', map_hint: 'Mapa pojawi się podczas pierwszego sprzątania.',
     not_yeedi: 'Ta encja nie jest odkurzaczem yeedi.', fan: 'Ssanie', water: 'Woda', station: 'Stacja', st_empty: 'Opróżnij', st_wash: 'Umyj', st_dry: 'Wysusz', clean_empty: 'Brak czystej wody', dirty_full: 'Brudna woda pełna', mop_only_short: 'Wył.',
     states: { cleaning: 'Sprzątanie', returning: 'Powrót do stacji', docked: 'W stacji',
@@ -242,7 +242,7 @@ class YeediMapCard extends HTMLElement {
     const X = (x) => x - this._geo.x0, Y = (y) => this._geo.y1 - y;
     const rx = X(d.robot.x), ry = Y(d.robot.y);
     if (rx < 0 || ry < 0 || rx > vb.width || ry > vb.height) return false; // map must grow: full render
-    const key = JSON.stringify([d.map_id, rooms.map((r) => [r.id, r.outline]), d.dock, d.no_mop, d.walls, this._geo.x0, this._geo.y1, true, this._zoneMode, this._zone, this._selected, this._active]);
+    const key = JSON.stringify([d.map_id, rooms.map((r) => [r.id, r.outline]), d.dock, d.no_mop, d.walls, this._geo.x0, this._geo.y1, true, this._zoneMode, this._zone, this._selected, this._active, d.job || null]);
     if (key !== this._mapKey) return false;
     const g = svg.querySelector('.robotg');
     if (!g && this._show('robot')) return false;
@@ -342,6 +342,20 @@ class YeediMapCard extends HTMLElement {
     const st = this._hass?.states?.[this._config.entity]?.state;
     if ((st === 'docked' || st === 'idle') && !this._isPending()) { this._active = null; return null; }
     return this._active;
+  }
+
+  // The job the robot itself reports (rooms or zone), wherever it was started and also
+  // when paused: it wins over what this card sent. Else what this card sent.
+  _job() {
+    const j = this._data && this._data.job;
+    const st = this._hass?.states?.[this._config.entity]?.state;
+    // A paused job stays on the map, also on the dock; a running one only while it runs.
+    const live = j && (j.paused || ['cleaning', 'paused', 'returning'].includes(st));
+    if (live && ((j.rooms && j.rooms.length) || (j.zones && j.zones.length))) {
+      const z = j.zones && j.zones[0];
+      return { rooms: j.rooms || [], zone: z ? { x1: z[0], y1: z[1], x2: z[2], y2: z[3] } : null };
+    }
+    return this._activeJob();
   }
 
   _isPending() {
@@ -551,7 +565,8 @@ class YeediMapCard extends HTMLElement {
       const font = Math.round(u * 2.5);
       const choose = !moving && this._show('buttons'); // rooms are picked for the Clean button
       const paths = {};
-      const job = this._activeJob();
+      // While new rooms or a zone are being picked, only the pick is shown.
+      const job = this._selected.length || this._zone || this._zoneMode ? null : this._job();
       rooms.forEach((room) => { paths[room.id] = this._roomPath(room.outline, X, Y); });
       const hasSel = choose && this._selected.length > 0;
       this._geo = { x0, y1 }; // to turn pointer positions back into robot coordinates
@@ -627,7 +642,7 @@ class YeediMapCard extends HTMLElement {
           ${moving ? '<circle r="320" class="halo"/>' : ''}
           <circle r="170" class="robot"/><line x1="0" y1="0" x2="${hx.toFixed(0)}" y2="${hy.toFixed(0)}" class="heading"/></g>`;
       }
-      this._mapKey = JSON.stringify([d.map_id, rooms.map((r) => [r.id, r.outline]), d.dock, d.no_mop, d.walls, x0, y1, moving, this._zoneMode, this._zone, this._selected, this._active]);
+      this._mapKey = JSON.stringify([d.map_id, rooms.map((r) => [r.id, r.outline]), d.dock, d.no_mop, d.walls, x0, y1, moving, this._zoneMode, this._zone, this._selected, this._active, d.job || null]);
       this._scale = (u / 75).toFixed(3);
       s += '</svg>';
       svg = `<div class="map">${s}</div>`;
@@ -657,6 +672,9 @@ class YeediMapCard extends HTMLElement {
     const { text } = this._t();
     const paused = st.state === 'paused';
     const n = this._selected.length;
+    // Rooms or a zone picked: Clean starts them as a new job, also while paused
+    // (the robot's paused job is stopped first). Nothing picked: Resume.
+    const picked = n > 0 || !!this._zone || this._zoneMode;
     // One room: name it ("Clean Kitchen"); several: count them.
     let roomsLabel = n ? text.clean_rooms(n) : text.clean_all;
     if (n === 1) {
@@ -666,17 +684,19 @@ class YeediMapCard extends HTMLElement {
     let main;
     const pending = this._isPending();
     // In zone mode, nothing to start until a rectangle is drawn.
-    const noZone = this._zoneMode && !this._zone && !moving && !paused;
+    const noZone = this._zoneMode && !this._zone && !moving;
     const dis = pending || noZone ? ' disabled' : '';
     const icon = (i) => `<ha-icon icon="${pending ? 'mdi:loading' : i}"${pending ? ' class="spin"' : ''}></ha-icon>`;
     if (moving) main = `<button class="btn main" data-act="pause"${dis}>${icon('mdi:pause')}${text.pause}</button>`;
-    else if (paused) main = `<button class="btn main" data-act="resume"${dis}>${icon('mdi:play')}${text.resume}</button>`;
+    else if (paused && !picked) main = `<button class="btn main" data-act="resume"${dis}>${icon('mdi:play')}${text.resume}</button>`;
     else main = `<button class="btn main" data-act="clean"${dis}>${icon('mdi:play')}${this._zoneMode ? text.clean_zone : roomsLabel}</button>`;
     const clear = (n || this._zone) && !moving ? `<button class="btn flat" data-act="clear">${text.clear}</button>` : '';
     const hasMap = this._data && this._data.rooms && this._data.rooms.some((r) => r.outline && r.outline.length > 2);
     const zone = !moving && !paused && hasMap && !n && this._show('zone') && this._show('map')
       ? `<button class="btn flat${this._zoneMode ? ' on' : ''}" data-act="zone" title="${esc(text.zone_help)}"><ha-icon icon="mdi:selection-drag"></ha-icon>${text.zone}</button>` : '';
     const dock = st.state !== 'docked' ? `<button class="btn flat" data-act="dock"${pending ? ' disabled' : ''}><ha-icon icon="mdi:home-import-outline"></ha-icon>${text.dock}</button>` : '';
+    // A paused job can be ended (the robot then stays where it is).
+    const stop = paused && !picked ? `<button class="btn flat" data-act="stop"${pending ? ' disabled' : ''}><ha-icon icon="mdi:stop"></ha-icon>${text.stop}</button>` : '';
 
     // Suction and water: one icon per level (the label is the tooltip), the current
     // level written next to the row title.
@@ -724,7 +744,7 @@ class YeediMapCard extends HTMLElement {
       ? `<div class="row"><span class="lbl">${esc(text.station)}</span><div class="chips">${related.station.map((b) => `<button class="chip" data-station="${esc(b.entity)}"><ha-icon icon="${stIcons[b.key][0]}"></ha-icon>${esc(stIcons[b.key][1])}</button>`).join('')}</div></div>` : '';
 
     const hint = this._zoneMode && !this._zone ? `<div class="foot">${esc(text.zone_help)}</div>` : '';
-    const buttons = this._show('buttons') ? `<div class="actions">${main}${clear}${zone}${dock}</div>${hint}` : '';
+    const buttons = this._show('buttons') ? `<div class="actions">${main}${clear}${stop}${zone}${dock}</div>${hint}` : '';
     return `${buttons}${fan}${water}${station}${this._show('footer') ? this._lastClean(related, moving) : ''}${this._show('history') ? this._history() : ''}`;
   }
 
@@ -909,6 +929,7 @@ class YeediMapCard extends HTMLElement {
     } else if (el.dataset.act === 'clean') this._cleanSelected();
     else if (el.dataset.act === 'pause') { this._call('pause'); this._wait(); }
     else if (el.dataset.act === 'resume') { this._call('start'); this._wait(); }
+    else if (el.dataset.act === 'stop') { this._call('stop'); this._wait(); }
     else if (el.dataset.act === 'dock') { this._call('return_to_base'); this._wait(); }
     else if (el.dataset.act === 'clear') { this._selected = []; this._zone = null; this._render(); }
     else if (el.dataset.act === 'zone') { this._zoneMode = !this._zoneMode; if (!this._zoneMode) this._zone = null; this._render(); }
@@ -985,7 +1006,7 @@ const STYLE = `
   .msg { padding: 24px 16px; text-align: center; color: var(--secondary-text-color); font-size: 13px; }
   .msg.small { padding: 8px 16px 4px; }
   .msg .hint { margin-top: 6px; font-size: 12px; opacity: .85; }
-  .actions { display: flex; gap: 8px; padding: 10px 16px 6px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 16px 6px; }
   .btn.main { flex: 1 1 auto; justify-content: center; }
   .btn:disabled { opacity: .55; cursor: default; }
   .spin { animation: yeedi-spin 1s linear infinite; }

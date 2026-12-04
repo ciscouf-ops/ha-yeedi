@@ -175,3 +175,31 @@ async def test_cloud_login_error_is_not_called_an_invalid_address(hass: HomeAssi
     ):
         result = await _run_flow(hass, ACCOUNT)
     assert result["errors"] == {"base": "unknown"}
+
+
+@pytest.mark.parametrize(
+    "mqtt_url", ["192.168.1.10:8883", "http://192.168.1.10:8883", "mqtts://:8883"]
+)
+async def test_flow_reports_an_mqtt_address_deebot_client_refuses(
+    hass: HomeAssistant, mqtt_url: str
+) -> None:
+    """deebot-client raises MqttError (not ValueError) for a wrong scheme or no host."""
+    with (
+        patch("custom_components.yeedi.config_flow.YeediAuthenticator", return_value=_authenticator()),
+        patch("custom_components.yeedi.config_flow.create_yeedi_rest_config"),
+        patch("custom_components.yeedi.config_flow.MqttClient"),
+    ):
+        result = await _run_flow(
+            hass, {**ACCOUNT, **SELF_HOSTED, CONF_OVERRIDE_MQTT_URL: mqtt_url}
+        )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "invalid_url"}
+
+
+def test_plain_mqtt_gets_no_tls() -> None:
+    """mqtt:// (Bumper's port 1883) stays plain, whatever the certificate option."""
+    kwargs = mqtt_kwargs({CONF_OVERRIDE_MQTT_URL: "mqtt://192.168.1.10", CONF_VERIFY_MQTT_CERTIFICATE: False})
+    assert "ssl_context" not in kwargs
+    config = create_mqtt_config(device_id="ABCD1234", country="FR", **kwargs)
+    assert (config.port, config.ssl_context) == (1883, None)
