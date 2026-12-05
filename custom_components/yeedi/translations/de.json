@@ -153,6 +153,18 @@
       "lifespan_round_mop": {
         "name": "Wischpad"
       },
+      "lifespan_cleaning_solution": {
+        "name": "Reinigungsmittel"
+      },
+      "lifespan_mop_washing_tray": {
+        "name": "Mopp-Waschschale"
+      },
+      "lifespan_strainer": {
+        "name": "Sieb"
+      },
+      "lifespan_unit_care": {
+        "name": "Stationswartung"
+      },
       "current_room": {
         "name": "Aktueller Raum"
       },
@@ -274,6 +286,18 @@
       },
       "reset_lifespan_round_mop": {
         "name": "Wischpad zurücksetzen"
+      },
+      "reset_lifespan_cleaning_solution": {
+        "name": "Reinigungsmittel zurücksetzen"
+      },
+      "reset_lifespan_mop_washing_tray": {
+        "name": "Mopp-Waschschale zurücksetzen"
+      },
+      "reset_lifespan_strainer": {
+        "name": "Sieb zurücksetzen"
+      },
+      "reset_lifespan_unit_care": {
+        "name": "Stationswartung zurücksetzen"
       },
       "station_wash_mop": {
         "name": "Wischmopp waschen"

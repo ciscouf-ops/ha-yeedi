@@ -153,6 +153,18 @@
       "lifespan_round_mop": {
         "name": "Żywotność nakładki mopa"
       },
+      "lifespan_cleaning_solution": {
+        "name": "Żywotność środka czyszczącego"
+      },
+      "lifespan_mop_washing_tray": {
+        "name": "Żywotność tacy do mycia mopa"
+      },
+      "lifespan_strainer": {
+        "name": "Żywotność sitka"
+      },
+      "lifespan_unit_care": {
+        "name": "Konserwacja stacji"
+      },
       "current_room": {
         "name": "Bieżące pomieszczenie"
       },
@@ -274,6 +286,18 @@
       },
       "reset_lifespan_round_mop": {
         "name": "Zresetuj żywotność nakładki mopa"
+      },
+      "reset_lifespan_cleaning_solution": {
+        "name": "Zresetuj żywotność środka czyszczącego"
+      },
+      "reset_lifespan_mop_washing_tray": {
+        "name": "Zresetuj żywotność tacy do mycia mopa"
+      },
+      "reset_lifespan_strainer": {
+        "name": "Zresetuj żywotność sitka"
+      },
+      "reset_lifespan_unit_care": {
+        "name": "Zresetuj konserwację stacji"
       },
       "station_wash_mop": {
         "name": "Umyj mop"

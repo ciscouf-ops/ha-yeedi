@@ -79,6 +79,8 @@ def test_m12_pro_plus_lifespan_entities() -> None:
     assert sensors == {
         "lifespan_brush", "lifespan_filter", "lifespan_side_brush",
         "lifespan_dust_bag", "lifespan_round_mop",
+        "lifespan_cleaning_solution", "lifespan_mop_washing_tray",
+        "lifespan_strainer", "lifespan_unit_care",
     }
     buttons = {
         e.entity_description.key
@@ -179,3 +181,21 @@ def test_device_model_comes_from_the_model_table() -> None:
     # An unknown class keeps the cloud name.
     device.device_info = {**device.device_info, "class": "zzzzzz"}
     assert entity.device_info["model"] == "yeedi"
+
+
+def test_every_lifespan_entity_is_named_in_every_language() -> None:
+    """A consumable without its strings would show as an unnamed entity."""
+    import json
+    from pathlib import Path
+
+    root = Path(sensor.__file__).parent
+    files = [root / "strings.json", *sorted((root / "translations").glob("*.json"))]
+    assert len(files) == 8
+    icons = json.loads((root / "icons.json").read_text(encoding="utf-8"))["entity"]["button"]
+    for path in files:
+        entity = json.loads(path.read_text(encoding="utf-8"))["entity"]
+        for description in sensor.LIFESPAN_ENTITY_DESCRIPTIONS:
+            assert entity["sensor"][description.translation_key]["name"], path.name
+        for description in button.LIFESPAN_DESCRIPTIONS:
+            assert entity["button"][description.translation_key]["name"], path.name
+            assert description.translation_key in icons

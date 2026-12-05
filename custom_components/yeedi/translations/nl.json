@@ -153,6 +153,18 @@
       "lifespan_round_mop": {
         "name": "Levensduur moppad"
       },
+      "lifespan_cleaning_solution": {
+        "name": "Levensduur reinigingsmiddel"
+      },
+      "lifespan_mop_washing_tray": {
+        "name": "Levensduur mopwasbak"
+      },
+      "lifespan_strainer": {
+        "name": "Levensduur zeef"
+      },
+      "lifespan_unit_care": {
+        "name": "Onderhoud station"
+      },
       "current_room": {
         "name": "Huidige kamer"
       },
@@ -274,6 +286,18 @@
       },
       "reset_lifespan_round_mop": {
         "name": "Levensduur moppad resetten"
+      },
+      "reset_lifespan_cleaning_solution": {
+        "name": "Levensduur reinigingsmiddel resetten"
+      },
+      "reset_lifespan_mop_washing_tray": {
+        "name": "Levensduur mopwasbak resetten"
+      },
+      "reset_lifespan_strainer": {
+        "name": "Levensduur zeef resetten"
+      },
+      "reset_lifespan_unit_care": {
+        "name": "Onderhoud station resetten"
       },
       "station_wash_mop": {
         "name": "Dweil wassen"

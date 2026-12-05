@@ -24,6 +24,18 @@
       },
       "reset_lifespan_round_mop": {
         "default": "mdi:water"
+      },
+      "reset_lifespan_cleaning_solution": {
+        "default": "mdi:bottle-tonic-outline"
+      },
+      "reset_lifespan_mop_washing_tray": {
+        "default": "mdi:tray"
+      },
+      "reset_lifespan_strainer": {
+        "default": "mdi:filter-outline"
+      },
+      "reset_lifespan_unit_care": {
+        "default": "mdi:wrench-outline"
       }
     },
     "switch": {

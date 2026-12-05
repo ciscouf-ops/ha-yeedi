@@ -153,6 +153,18 @@
       "lifespan_round_mop": {
         "name": "Mopa"
       },
+      "lifespan_cleaning_solution": {
+        "name": "Solución de limpieza"
+      },
+      "lifespan_mop_washing_tray": {
+        "name": "Bandeja de lavado de mopas"
+      },
+      "lifespan_strainer": {
+        "name": "Colador"
+      },
+      "lifespan_unit_care": {
+        "name": "Mantenimiento de la estación"
+      },
       "current_room": {
         "name": "Habitación actual"
       },
@@ -274,6 +286,18 @@
       },
       "reset_lifespan_round_mop": {
         "name": "Reiniciar desgaste de la mopa"
+      },
+      "reset_lifespan_cleaning_solution": {
+        "name": "Reiniciar desgaste de la solución de limpieza"
+      },
+      "reset_lifespan_mop_washing_tray": {
+        "name": "Reiniciar desgaste de la bandeja de lavado"
+      },
+      "reset_lifespan_strainer": {
+        "name": "Reiniciar desgaste del colador"
+      },
+      "reset_lifespan_unit_care": {
+        "name": "Reiniciar mantenimiento de la estación"
       },
       "station_wash_mop": {
         "name": "Lavar la mopa"

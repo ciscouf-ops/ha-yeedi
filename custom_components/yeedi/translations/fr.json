@@ -153,6 +153,18 @@
       "lifespan_round_mop": {
         "name": "Serpillière"
       },
+      "lifespan_cleaning_solution": {
+        "name": "Solution de nettoyage"
+      },
+      "lifespan_mop_washing_tray": {
+        "name": "Bac de lavage des serpillières"
+      },
+      "lifespan_strainer": {
+        "name": "Crépine"
+      },
+      "lifespan_unit_care": {
+        "name": "Entretien de la station"
+      },
       "current_room": {
         "name": "Pièce en cours"
       },
@@ -274,6 +286,18 @@
       },
       "reset_lifespan_round_mop": {
         "name": "Réinitialiser l’usure de la serpillière"
+      },
+      "reset_lifespan_cleaning_solution": {
+        "name": "Réinitialiser l’usure de la solution de nettoyage"
+      },
+      "reset_lifespan_mop_washing_tray": {
+        "name": "Réinitialiser l’usure du bac de lavage"
+      },
+      "reset_lifespan_strainer": {
+        "name": "Réinitialiser l’usure de la crépine"
+      },
+      "reset_lifespan_unit_care": {
+        "name": "Réinitialiser l’entretien de la station"
       },
       "station_wash_mop": {
         "name": "Laver la serpillière"

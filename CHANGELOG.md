@@ -20,6 +20,9 @@
 - **No more reload each time the yeedi cloud renews the account credentials.** Every entity went unavailable for a few seconds, every few days. The entry now reloads only when its options change.
 - The diagnostics no longer hold the identifiers of the robots found to keep a single map, only how many they are.
 
+### Consumables
+- **Station consumables of the M12 Pro+ and M16 Infinity:** cleaning solution, mop washing tray, strainer and station maintenance get a sensor and a reset button, on the robots that report them (and in experimental mode). They were read from the robot but had no entity. Nothing changes for the other models.
+
 ### Robots that keep a single map
 - **No more "No response received for command getMultiMapState" at every start.** A robot that keeps a single map does not answer this command: its "several maps" switch and "active map" select, which stayed unavailable, are gone.
 - **Found on the robot, not from a list of models.** About a minute after the start, a robot that left this command unanswered while it answers another one is remembered as single-map, and its two entities are removed. A robot that is off or out of reach is left as it is and asked again at the next start. The yeedi vac max (checked on a real one) is known in advance; nothing changes for the robots that answer.

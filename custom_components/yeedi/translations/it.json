@@ -153,6 +153,18 @@
       "lifespan_round_mop": {
         "name": "Panno mop"
       },
+      "lifespan_cleaning_solution": {
+        "name": "Soluzione detergente"
+      },
+      "lifespan_mop_washing_tray": {
+        "name": "Vaschetta di lavaggio mop"
+      },
+      "lifespan_strainer": {
+        "name": "Filtro a rete"
+      },
+      "lifespan_unit_care": {
+        "name": "Manutenzione della stazione"
+      },
       "current_room": {
         "name": "Stanza attuale"
       },
@@ -274,6 +286,18 @@
       },
       "reset_lifespan_round_mop": {
         "name": "Azzera usura panno mop"
+      },
+      "reset_lifespan_cleaning_solution": {
+        "name": "Azzera usura soluzione detergente"
+      },
+      "reset_lifespan_mop_washing_tray": {
+        "name": "Azzera usura vaschetta di lavaggio mop"
+      },
+      "reset_lifespan_strainer": {
+        "name": "Azzera usura filtro a rete"
+      },
+      "reset_lifespan_unit_care": {
+        "name": "Azzera manutenzione della stazione"
       },
       "station_wash_mop": {
         "name": "Lava il panno"

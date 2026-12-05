@@ -19,6 +19,11 @@ SUPPORTED_LIFESPANS = (
     LifeSpan.SIDE_BRUSH,
     LifeSpan.DUST_BAG,
     LifeSpan.ROUND_MOP,
+    # Station parts (M12 Pro+, M16 Infinity...).
+    LifeSpan.CLEANING_SOLUTION,
+    LifeSpan.MOP_WASHING_TRAY,
+    LifeSpan.STRAINER,
+    LifeSpan.UNIT_CARE,
 )
 
 # A consumable at this percentage or less gets a notice in Settings > Repairs.
