@@ -29,6 +29,8 @@ CONSUMABLE_LOW_PERCENT = 5
 RESUME_PAUSED_HOURS = 6
 
 # Options
+# Robots found to keep a single map (they do not answer getMultiMapState): their ids.
+CONF_SINGLE_MAP = "single_map"
 CONF_STATION = "station"  # the robot has an auto-empty station (optional on some models)
 # Robot error codes (deebot-client ERROR_CODES) grouped into what the user has to do.
 PROBLEM_CODES: dict[int, str] = {

@@ -184,6 +184,7 @@ def test_multi_map_entities_of_single_map_robots_are_forgotten() -> None:
     single.capabilities.map.multi_state = None
     multi.device_info = {"did": "B"}
     controller = MagicMock(devices=[single, multi])
+    controller.has_multi_map = lambda device: device is multi
     registry = MagicMock()
     registry.async_get_entity_id.side_effect = lambda platform, domain, uid: {
         ("switch", "A_multi_map"): "switch.a_multi_map",
@@ -191,3 +192,56 @@ def test_multi_map_entities_of_single_map_robots_are_forgotten() -> None:
     with patch("custom_components.yeedi.er.async_get", return_value=registry):
         _forget_multi_map_entities(MagicMock(), controller)
     registry.async_remove.assert_called_once_with("switch.a_multi_map")
+
+
+async def test_single_map_robots_are_found_by_asking_them() -> None:
+    """A robot that leaves getMultiMapState unanswered but answers the battery is single-map."""
+    from unittest.mock import MagicMock
+
+    from deebot_client.events import MultimapStateEvent
+
+    from custom_components.yeedi.const import CONF_SINGLE_MAP
+
+    def robot(did: str, *, multi: bool, battery: bool, seen: bool = False) -> MagicMock:
+        device = MagicMock()
+        device.device_info = {"did": did, "nick": did}
+        get_multi, get_battery = object(), object()
+        device.capabilities.map.multi_state.get = [get_multi]
+        device.capabilities.battery.get = [get_battery]
+        device.events.get_last_event = lambda event: (
+            object() if seen and event is MultimapStateEvent else None
+        )
+        asked: list = []
+
+        async def execute(command) -> dict:
+            asked.append(command)
+            return {"ret": "ok"} if (multi if command is get_multi else battery) else {}
+
+        device.execute_command = execute
+        device.asked = asked
+        return device
+
+    silent = robot("single", multi=False, battery=True)  # answers, but not this command
+    answers = robot("multi", multi=True, battery=True)
+    offline = robot("offline", multi=False, battery=False)  # nothing known: left alone
+    seen = robot("seen", multi=False, battery=True, seen=True)  # answered at start-up
+    known = robot("known", multi=False, battery=True)  # found at an earlier start
+
+    controller = YeediController.__new__(YeediController)
+    controller._devices = [silent, answers, offline, seen, known]  # noqa: SLF001
+    controller._entry = MagicMock(data={"x": 1, CONF_SINGLE_MAP: ["known"]})  # noqa: SLF001
+    controller._hass = MagicMock()  # noqa: SLF001
+
+    assert controller.has_multi_map(silent)
+    assert not controller.has_multi_map(known)
+    await controller.async_detect_single_map(delay=0)
+
+    update = controller._hass.config_entries.async_update_entry  # noqa: SLF001
+    assert update.call_args.kwargs["data"] == {"x": 1, CONF_SINGLE_MAP: ["known", "single"]}
+    assert seen.asked == [] and known.asked == []  # no needless command
+
+    # Nothing new: the entry is left alone (no reload).
+    update.reset_mock()
+    controller._devices = [answers, offline]  # noqa: SLF001
+    await controller.async_detect_single_map(delay=0)
+    update.assert_not_called()

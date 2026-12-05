@@ -15,7 +15,7 @@ import logging
 
 from deebot_client.api_client import ApiClient
 from deebot_client.device import Device
-from deebot_client.events import FirmwareEvent, NetworkInfoEvent
+from deebot_client.events import FirmwareEvent, MultimapStateEvent, NetworkInfoEvent
 from deebot_client.exceptions import (
     DeebotError,
     DeviceVerificationRequiredError,
@@ -41,7 +41,7 @@ from homeassistant.helpers import (
 )
 
 from .auth import YeediAuthenticator, create_yeedi_rest_config
-from .const import CONF_ACCOUNT_CREDENTIALS, DOMAIN
+from .const import CONF_ACCOUNT_CREDENTIALS, CONF_SINGLE_MAP, DOMAIN
 from .device import YeediDevice
 from .robot_log import RobotLog
 from .selfhosted import mqtt_kwargs, rest_url
@@ -303,3 +303,45 @@ class YeediController:
     def devices(self) -> list[Device]:
         """Return the connected robots."""
         return self._devices
+
+    def has_multi_map(self, device: Device) -> bool:
+        """Can this robot keep several maps? Its model says so and it never said no."""
+        map_caps = device.capabilities.map
+        return (
+            map_caps is not None
+            and map_caps.multi_state is not None
+            and device.device_info["did"] not in self._entry.data.get(CONF_SINGLE_MAP, [])
+        )
+
+    async def async_detect_single_map(self, delay: float = 60.0) -> None:
+        """Find the robots that do not answer ``getMultiMapState`` and remember them.
+
+        The model table cannot know every robot and firmware: a robot that leaves this
+        command without an answer while it answers another one right after keeps a
+        single map. Its id is stored in the entry, which reloads it without the
+        "several maps" switch and the "active map" select. A robot that answers
+        nothing at all (off, out of reach) is left as it is and asked at the next start.
+        """
+        await asyncio.sleep(delay)
+        found: list[str] = []
+        for device in self._devices:
+            if not self.has_multi_map(device):
+                continue
+            multi_state = device.capabilities.map.multi_state
+            if device.events.get_last_event(MultimapStateEvent) is not None:
+                continue  # it answered already
+            if await device.execute_command(multi_state.get[0]):
+                continue
+            if await device.execute_command(device.capabilities.battery.get[0]):
+                _LOGGER.info(
+                    "Robot %s does not answer getMultiMapState: it keeps a single map,"
+                    " its multi-map entities are removed",
+                    device.device_info.get("nick") or device.device_info.get("name"),
+                )
+                found.append(device.device_info["did"])
+        if found:
+            known = self._entry.data.get(CONF_SINGLE_MAP, [])
+            self._hass.config_entries.async_update_entry(
+                self._entry,
+                data={**self._entry.data, CONF_SINGLE_MAP: sorted({*known, *found})},
+            )

@@ -71,6 +71,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: YeediConfigEntry) -> boo
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     _forget_multi_map_entities(hass, controller)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
+    # Robots the model table does not know as single-map are found by asking them.
+    entry.async_create_background_task(
+        hass, controller.async_detect_single_map(), "yeedi_detect_single_map"
+    )
     return True
 
 
@@ -78,12 +82,13 @@ def _forget_multi_map_entities(hass: HomeAssistant, controller: YeediController)
     """Remove the "several maps" switch and "active map" select of single-map robots.
 
     Earlier versions created them for every robot; on a robot that does not answer
-    ``getMultiMapState`` (yeedi vac max) they stayed unavailable.
+    ``getMultiMapState`` they stayed unavailable. Such robots are known from the model
+    table (yeedi vac max) or found by asking them (``async_detect_single_map``).
     """
     registry = er.async_get(hass)
     for device in controller.devices:
         map_caps = device.capabilities.map
-        if map_caps is None or map_caps.multi_state is not None:
+        if map_caps is None or controller.has_multi_map(device):
             continue
         did = device.device_info["did"]
         for platform, key in (("switch", "multi_map"), ("select", "active_map")):

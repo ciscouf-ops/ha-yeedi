@@ -115,7 +115,7 @@ async def async_setup_entry(
     entities.extend(
         YeediMapSelect(device, device.capabilities.map)
         for device in controller.devices
-        if device.capabilities.map and device.capabilities.map.multi_state
+        if controller.has_multi_map(device)
     )
     async_add_entities(entities)
 
