@@ -80,3 +80,10 @@ def test_vac_2_pro_cleans_with_clean_v2_first() -> None:
     # The vac max keeps clean first.
     vac_max = dc_hardware._DEVICES["04z443"].capabilities.clean.action  # noqa: SLF001
     assert vac_max.command(CleanAction.START).NAME == "clean"
+
+
+def test_vac_max_has_no_multi_map() -> None:
+    """The vac max does not answer getMultiMapState: no multi-map capability there."""
+    register_yeedi_models()
+    assert dc_hardware._DEVICES["04z443"].capabilities.map.multi_state is None  # noqa: SLF001
+    assert dc_hardware._DEVICES["aaxesz"].capabilities.map.multi_state is not None  # noqa: SLF001

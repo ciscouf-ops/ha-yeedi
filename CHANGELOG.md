@@ -9,6 +9,12 @@
 - **Stop and pause sent again with the action alone** when a `clean_V2` robot refuses them as deebot-client words them (`content: {"type": ""}`), before falling back to `clean`, which the vac 2 pro ignores.
 - The robot state is asked with `getCleanInfo_V2` when a robot does not know `getCleanInfo`.
 
+### Start refused by the robot
+- **A start the robot refuses says why.** A robot that cannot start (dustbin not in place, lifted, low battery...) reports an error for about a second, then is "docked" again as if nothing had been asked. The reason is now kept: the card shows it under the buttons for a quarter of an hour ("Start refused: no dustbin"), the vacuum entity has a `start_refused` attribute (`problem`, `code`, `at`) until the robot starts, and a `yeedi_start_refused` event is fired for automations (a notification, a voice message).
+
+### yeedi vac max
+- **No more "No response received for command getMultiMapState" at every start.** The vac max keeps a single map and does not answer this command: its "several maps" switch and "active map" select, which stayed unavailable, are gone.
+
 ### Rooms cut short (#5)
 - **Rooms the robot cut short are rebuilt from the image of its map.** Yeedi robots cut the outline of a large room at about 2048 characters. The robot also sends an image of its map, on the same 5 cm grid, saying where its floor is: the room is the floor along its cut outline that no other room covers, and its border is the outline the robot would have sent. Outlines of the rooms (and the doorways they cross) keep a room from running into the next one; when unsure (a doorway no outline crosses), nothing is rebuilt. The right angle of 0.2.15b3 stays meanwhile, and where the image cannot tell: it is a guess, wrong for an L-shaped room. A rebuilt room is kept until the robot sends another outline. The image is only asked for (`getMajorMap`, `getMinorMap`) when a room is cut short, a few times at most, and a room is never rebuilt from a part of it: a piece the robot did not send is asked for again first.
 

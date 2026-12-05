@@ -11,7 +11,11 @@ from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import config_validation as cv, issue_registry as ir
+from homeassistant.helpers import (
+    config_validation as cv,
+    entity_registry as er,
+    issue_registry as ir,
+)
 from homeassistant.helpers.typing import ConfigType
 
 from . import websocket_api
@@ -65,8 +69,27 @@ async def async_setup_entry(hass: HomeAssistant, entry: YeediConfigEntry) -> boo
     await controller.initialize()
     entry.runtime_data = controller
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    _forget_multi_map_entities(hass, controller)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     return True
+
+
+def _forget_multi_map_entities(hass: HomeAssistant, controller: YeediController) -> None:
+    """Remove the "several maps" switch and "active map" select of single-map robots.
+
+    Earlier versions created them for every robot; on a robot that does not answer
+    ``getMultiMapState`` (yeedi vac max) they stayed unavailable.
+    """
+    registry = er.async_get(hass)
+    for device in controller.devices:
+        map_caps = device.capabilities.map
+        if map_caps is None or map_caps.multi_state is not None:
+            continue
+        did = device.device_info["did"]
+        for platform, key in (("switch", "multi_map"), ("select", "active_map")):
+            entity_id = registry.async_get_entity_id(platform, DOMAIN, f"{did}_{key}")
+            if entity_id is not None:
+                registry.async_remove(entity_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: YeediConfigEntry) -> bool:

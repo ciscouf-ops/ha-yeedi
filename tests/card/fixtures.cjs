@@ -26,6 +26,11 @@ module.exports = {
     }),
     data: map(),
   },
+  // The same robot just after it refused to start (dustbin not in place).
+  vac_max_refused: {
+    entities: (() => { const e = base('docked', {}); e['vacuum.robot'].attributes.start_refused = { problem: 'no_dustbin', code: 110, at: new Date().toISOString() }; return e; })(),
+    data: map(),
+  },
   // The same robot with the floor and walls of its map (a 2 x 2 picture: floor,
   // wall / carpet, nothing), as the websocket command sends them once.
   vac_max_floor: {

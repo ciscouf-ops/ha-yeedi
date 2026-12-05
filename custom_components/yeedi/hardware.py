@@ -151,7 +151,11 @@ def _station(*, act_start: bool = False) -> CapabilityStation:
 
 
 def yeedi_950_capabilities(
-    *, station: bool = True, act_start: bool = False, clean_v2_first: bool = False
+    *,
+    station: bool = True,
+    act_start: bool = False,
+    clean_v2_first: bool = False,
+    multi_map: bool = True,
 ) -> StaticDeviceInfo:
     """Return the capabilities of a Yeedi 950-type robot.
 
@@ -212,8 +216,12 @@ def yeedi_950_capabilities(
                 clear=CapabilityExecute(ClearMap),
                 major=CapabilitySet(MajorMapEvent, [GetMajorMap()], SetMajorMap),
                 minor=CapabilityExecute(GetMinorMap),
-                multi_state=CapabilitySetEnable(
-                    MultimapStateEvent, [GetMultimapState()], SetMultimapState
+                multi_state=(
+                    CapabilitySetEnable(
+                        MultimapStateEvent, [GetMultimapState()], SetMultimapState
+                    )
+                    if multi_map
+                    else None
                 ),
                 position=CapabilityEvent(PositionsEvent, [GetPos()]),
                 relocation=CapabilityExecute(SetRelocationState),
@@ -290,6 +298,10 @@ _CLEAN_V2_FIRST = {"aaxesz", "9t30w8", "6r6dbt"}
 # Robots without the yeedi "mop only" setting (setMopMute answered errno 500 on the
 # vac 2 pro, issue #9): the suction has no "mop only" level there.
 NO_MOP_ONLY = {"aaxesz"}
+# Robots that keep a single map: they do not answer ``getMultiMapState`` (checked on a
+# real yeedi vac max, firmware 1.2.9: no answer, a warning at every start). No
+# "several maps" switch and no "active map" select there.
+_NO_MULTI_MAP = {"04z443"}
 # Recent models built on an Ecovacs DEEBOT: they reuse its deebot-client sheet instead of
 # the 950-type one. The M16 Infinity has the hardware of the DEEBOT T90 Omni (OZMO Roller
 # 3.0 mop, TruEdge 3.0, omni station with hot-water washing and hot-air drying); its
@@ -424,6 +436,7 @@ def register_yeedi_models() -> None:
                     station=dock == "empty",
                     act_start=model in _EMPTY_WITH_ACT,
                     clean_v2_first=model in _CLEAN_V2_FIRST,
+                    multi_map=model not in _NO_MULTI_MAP,
                 )
             )
         hardware._NOT_FOUND.discard(model)  # noqa: SLF001

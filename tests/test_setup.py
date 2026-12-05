@@ -171,3 +171,23 @@ async def test_whole_integration(
 
     errors = [r for r in caplog.records if r.levelno >= logging.ERROR]
     assert not errors, [r.getMessage() for r in errors]
+
+
+def test_multi_map_entities_of_single_map_robots_are_forgotten() -> None:
+    """The multi-map switch and active-map select of a vac max are removed from the registry."""
+    from unittest.mock import MagicMock, patch
+
+    from custom_components.yeedi import _forget_multi_map_entities
+
+    single, multi = MagicMock(), MagicMock()
+    single.device_info = {"did": "A"}
+    single.capabilities.map.multi_state = None
+    multi.device_info = {"did": "B"}
+    controller = MagicMock(devices=[single, multi])
+    registry = MagicMock()
+    registry.async_get_entity_id.side_effect = lambda platform, domain, uid: {
+        ("switch", "A_multi_map"): "switch.a_multi_map",
+    }.get((platform, uid))
+    with patch("custom_components.yeedi.er.async_get", return_value=registry):
+        _forget_multi_map_entities(MagicMock(), controller)
+    registry.async_remove.assert_called_once_with("switch.a_multi_map")

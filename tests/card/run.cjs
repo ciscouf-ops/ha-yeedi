@@ -242,6 +242,18 @@ function eq(a, b, what) { if (norm(a) !== norm(b)) throw new Error(`${what}: ${n
     await old.close();
   });
 
+  await test('a start the robot refused shows why', async () => {
+    const none = await open(browser, 'vac_max');
+    eq(await root(none.page, '.refused'), 0, 'nothing when nothing was refused');
+    await none.page.close();
+    const { page, errors } = await open(browser, 'vac_max_refused');
+    eq(await root(page, '.refused'), 1, 'reason shown');
+    const txt = await page.evaluate(() => document.querySelector('yeedi-map-card').shadowRoot.querySelector('.refused').textContent);
+    eq(/no dustbin/i.test(txt), true, 'problem in words: ' + txt);
+    eq(errors, [], 'no page error');
+    await page.close();
+  });
+
   await test('show: parts can be hidden', async () => {
     const { page } = await open(browser, 'vac_max', { show: { map: false, name: false, suction: false } });
     eq(await root(page, 'svg.plan'), 0, 'no map');

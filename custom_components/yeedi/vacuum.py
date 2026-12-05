@@ -32,10 +32,10 @@ from homeassistant.helpers import config_validation as cv, entity_platform
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 import voluptuous as vol
 from homeassistant.helpers.restore_state import RestoreEntity
-from homeassistant.util import slugify
+from homeassistant.util import dt as dt_util, slugify
 
 from .commands import CleanJobEvent, as_sent
-from .const import DOMAIN, RESUME_PAUSED_HOURS
+from .const import DOMAIN, PROBLEM_CODES, RESUME_PAUSED_HOURS
 from .controller import YeediConfigEntry
 from .entity import YeediEntity
 from .map_data import YeediMapData, area_names
@@ -45,6 +45,11 @@ _LOGGER = logging.getLogger(__name__)
 _SEGMENTS_SEPARATOR = "_"
 ATTR_ROOMS = "rooms"
 ATTR_ERROR = "error"
+ATTR_START_REFUSED = "start_refused"
+EVENT_START_REFUSED = f"{DOMAIN}_start_refused"
+# An error the robot reports this soon after a start is its refusal to start (a missing
+# dustbin lasts a second, then the robot is "docked" again as if nothing was asked).
+_REFUSED_WITHIN_S = 20.0
 ATTR_CLEANINGS = "cleanings"
 ATTR_ZONE = "zone"
 SERVICE_CLEAN_ROOMS = "clean_rooms"
@@ -144,6 +149,8 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
         self._job: CleanJobEvent | None = None
         self._error: str | None = None
         self._error_check: float | None = None
+        self._start_asked: float | None = None
+        self._refused: dict[str, Any] | None = None
         if suction.supported:
             self._attr_supported_features |= VacuumEntityFeature.FAN_SPEED
             self._attr_fan_speed_list = suction.options
@@ -179,6 +186,8 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
             ):
                 self._error_check = time.monotonic()
                 self._device.events.request_refresh(self._capability.state.event)
+            if activity == VacuumActivity.CLEANING:
+                self._refused = None  # it started after all
             self._attr_activity = activity
             self.async_write_ha_state()
 
@@ -188,6 +197,19 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
             self._error = event.description if event.code else None
             if event.code:
                 self._attr_activity = VacuumActivity.ERROR
+                asked, self._start_asked = self._start_asked, None
+                if asked is not None and time.monotonic() - asked < _REFUSED_WITHIN_S:
+                    # The robot refused to start: keep why, the error itself is gone
+                    # within a second.
+                    self._refused = {
+                        "problem": PROBLEM_CODES.get(event.code, "other"),
+                        "code": event.code,
+                        "at": dt_util.utcnow().isoformat(),
+                    }
+                    self.hass.bus.async_fire(
+                        EVENT_START_REFUSED,
+                        {"entity_id": self.entity_id, **self._refused},
+                    )
             elif self._attr_activity is VacuumActivity.ERROR:
                 # The error is over (a start refused for a missing dustbin lasts a
                 # second): ask the robot where it stands, instead of staying in error
@@ -237,7 +259,12 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
                     rooms[key] = (current if isinstance(current, list) else [current]) + [room.id]
                 else:
                     rooms[key] = room.id
-        return {ATTR_ROOMS: rooms, ATTR_ERROR: self._error}
+        return {
+            ATTR_ROOMS: rooms,
+            ATTR_ERROR: self._error,
+            # Why the robot refused the last start (problem, code, at), until it starts.
+            ATTR_START_REFUSED: self._refused,
+        }
 
     async def async_set_fan_speed(self, fan_speed: str, **kwargs: Any) -> None:
         """Set the suction power, or mop only (vacuum motor off)."""
@@ -269,6 +296,7 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
             self._plan(None)
             await self._start_job(self._capability.clean.action.command(CleanAction.START))
         elif self._job_paused():
+            self._starting()
             await self._device.execute_command(
                 as_sent(self._capability.clean.action.command(CleanAction.RESUME))
             )
@@ -281,6 +309,7 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
         if self._attr_activity is VacuumActivity.PAUSED:
             await self._clean_command(CleanAction.RESUME)
         elif self._job_paused():
+            self._starting()
             await self._device.execute_command(
                 as_sent(self._capability.clean.action.command(CleanAction.RESUME))
             )
@@ -293,7 +322,14 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
             self._map_data.set_plan(rooms)
 
     async def _clean_command(self, action: CleanAction) -> None:
+        if action in (CleanAction.START, CleanAction.RESUME):
+            self._starting()
         await self._device.execute_command(self._capability.clean.action.command(action))
+
+    def _starting(self) -> None:
+        """A start is being sent: an error right after it is the robot's refusal."""
+        self._start_asked = time.monotonic()
+        self._refused = None
 
     def _job_paused(self) -> bool:
         """Does the robot report a paused job (on its dock, or wherever it stopped)?"""
@@ -331,6 +367,7 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
             deadline = time.monotonic() + _STOP_WAIT_S
             while self._has_job() and time.monotonic() < deadline:
                 await asyncio.sleep(_STOP_POLL_S)
+        self._starting()
         await self._device.execute_command(command)
 
     async def async_locate(self, **kwargs: Any) -> None:

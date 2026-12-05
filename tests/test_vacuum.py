@@ -148,3 +148,46 @@ async def test_alert_while_docked_is_not_an_error() -> None:
     await emit(error_event, ErrorEvent(0, "NoError"))
     await emit(state_event, StateEvent(State.ERROR))
     assert vac.activity == VacuumActivity.ERROR
+
+
+async def test_start_refused_by_the_robot_is_kept() -> None:
+    """An error right after a start (no dustbin) is the robot's refusal: kept, and an event."""
+    from unittest.mock import AsyncMock
+
+    from deebot_client.events import ErrorEvent, StateEvent
+    from deebot_client.models import State
+
+    device, vac = _vacuum()
+    vac.async_get_last_state = AsyncMock(return_value=None)
+    vac._capability.map = None
+    vac.entity_id = "vacuum.robot"
+    await vac.async_added_to_hass()
+    error_event = vac._capability.error.event
+
+    async def emit(event_type, event) -> None:
+        for handler in list(device.events.handlers[event_type]):
+            await handler(event)
+
+    # An error with no start before it is only an error.
+    await emit(error_event, ErrorEvent(110, "NoDustBox"))
+    assert vac.extra_state_attributes["start_refused"] is None
+    vac.hass.bus.async_fire.assert_not_called()
+    await emit(error_event, ErrorEvent(0, "NoError"))
+
+    await vac.async_start()
+    await emit(error_event, ErrorEvent(110, "NoDustBox"))
+    refused = vac.extra_state_attributes["start_refused"]
+    assert (refused["problem"], refused["code"]) == ("no_dustbin", 110)
+    name, data = vac.hass.bus.async_fire.call_args.args
+    assert name == "yeedi_start_refused"
+    assert (data["entity_id"], data["problem"]) == ("vacuum.robot", "no_dustbin")
+    # The error goes away within a second: the reason stays...
+    await emit(error_event, ErrorEvent(0, "NoError"))
+    assert vac.extra_state_attributes["start_refused"]["problem"] == "no_dustbin"
+    # ...until the next start is sent, or the robot starts.
+    await vac.async_start()
+    assert vac.extra_state_attributes["start_refused"] is None
+    await emit(error_event, ErrorEvent(110, "NoDustBox"))
+    assert vac.extra_state_attributes["start_refused"] is not None
+    await emit(vac._capability.state.event, StateEvent(State.CLEANING))
+    assert vac.extra_state_attributes["start_refused"] is None

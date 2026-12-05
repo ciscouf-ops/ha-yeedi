@@ -16,7 +16,7 @@
  * "Clean". The data comes live from the integration (WebSocket "yeedi/map/subscribe").
  */
 
-const CARD_VERSION = '0.2.15b8';
+const CARD_VERSION = '0.2.15b9';
 
 const TEXT = {
   en: {
@@ -26,6 +26,7 @@ const TEXT = {
     not_yeedi: 'This entity is not a yeedi vacuum.', fan: 'Suction', water: 'Water', station: 'Station', st_empty: 'Empty', st_wash: 'Wash', st_dry: 'Dry', clean_empty: 'Clean water empty', dirty_full: 'Dirty water full', mop_only_short: 'Off',
     states: { cleaning: 'Cleaning', returning: 'Returning to the dock', docked: 'Docked',
       idle: 'Idle', paused: 'Paused', error: 'Error' },
+    refused: (r) => `Start refused: ${r}`,
     since: 'started at', end_at: 'ends around', left: (n) => `~${n} min left`,
   },
   fr: {
@@ -35,6 +36,7 @@ const TEXT = {
     not_yeedi: "Cette entité n'est pas un aspirateur yeedi.", fan: 'Aspiration', water: 'Eau', station: 'Station', st_empty: 'Vider', st_wash: 'Laver', st_dry: 'Sécher', clean_empty: 'Eau propre vide', dirty_full: 'Eau sale pleine', mop_only_short: 'Coupée',
     states: { cleaning: 'Nettoyage', returning: 'Retour à la base', docked: 'Sur la base',
       idle: 'À l’arrêt', paused: 'En pause', error: 'Erreur' },
+    refused: (r) => `Démarrage refusé : ${r}`,
     since: 'commencé à', end_at: 'fin vers', left: (n) => `reste ~${n} min`,
   },
   de: {
@@ -44,6 +46,7 @@ const TEXT = {
     not_yeedi: 'Diese Entität ist kein yeedi-Staubsauger.', fan: 'Saugkraft', water: 'Wasser', station: 'Station', st_empty: 'Leeren', st_wash: 'Waschen', st_dry: 'Trocknen', clean_empty: 'Frischwasser leer', dirty_full: 'Schmutzwasser voll', mop_only_short: 'Aus',
     states: { cleaning: 'Reinigt', returning: 'Rückkehr zur Station', docked: 'An der Station',
       idle: 'Bereit', paused: 'Pausiert', error: 'Fehler' },
+    refused: (r) => `Start abgelehnt: ${r}`,
     since: 'gestartet um', end_at: 'Ende gegen', left: (n) => `noch ~${n} Min.`,
   },
   es: {
@@ -53,6 +56,7 @@ const TEXT = {
     not_yeedi: 'Esta entidad no es una aspiradora yeedi.', fan: 'Succión', water: 'Agua', station: 'Estación', st_empty: 'Vaciar', st_wash: 'Lavar', st_dry: 'Secar', clean_empty: 'Agua limpia vacía', dirty_full: 'Agua sucia llena', mop_only_short: 'Apagada',
     states: { cleaning: 'Limpiando', returning: 'Volviendo a la base', docked: 'En la base',
       idle: 'Inactiva', paused: 'En pausa', error: 'Error' },
+    refused: (r) => `Inicio rechazado: ${r}`,
     since: 'iniciada a las', end_at: 'fin hacia las', left: (n) => `quedan ~${n} min`,
   },
   it: {
@@ -62,6 +66,7 @@ const TEXT = {
     not_yeedi: 'Questa entità non è un aspirapolvere yeedi.', fan: 'Aspirazione', water: 'Acqua', station: 'Stazione', st_empty: 'Svuota', st_wash: 'Lava', st_dry: 'Asciuga', clean_empty: 'Acqua pulita vuota', dirty_full: 'Acqua sporca piena', mop_only_short: 'Spenta',
     states: { cleaning: 'Pulizia', returning: 'Ritorno alla base', docked: 'Alla base',
       idle: 'Inattivo', paused: 'In pausa', error: 'Errore' },
+    refused: (r) => `Avvio rifiutato: ${r}`,
     since: 'iniziata alle', end_at: 'fine verso le', left: (n) => `mancano ~${n} min`,
   },
   nl: {
@@ -71,6 +76,7 @@ const TEXT = {
     not_yeedi: 'Deze entiteit is geen yeedi-stofzuiger.', fan: 'Zuigkracht', water: 'Water', station: 'Station', st_empty: 'Legen', st_wash: 'Wassen', st_dry: 'Drogen', clean_empty: 'Schoon water leeg', dirty_full: 'Vuil water vol', mop_only_short: 'Uit',
     states: { cleaning: 'Schoonmaken', returning: 'Terug naar het station', docked: 'In het station',
       idle: 'Inactief', paused: 'Gepauzeerd', error: 'Fout' },
+    refused: (r) => `Start geweigerd: ${r}`,
     since: 'gestart om', end_at: 'klaar rond', left: (n) => `nog ~${n} min`,
   },
   pl: {
@@ -80,6 +86,7 @@ const TEXT = {
     not_yeedi: 'Ta encja nie jest odkurzaczem yeedi.', fan: 'Ssanie', water: 'Woda', station: 'Stacja', st_empty: 'Opróżnij', st_wash: 'Umyj', st_dry: 'Wysusz', clean_empty: 'Brak czystej wody', dirty_full: 'Brudna woda pełna', mop_only_short: 'Wył.',
     states: { cleaning: 'Sprzątanie', returning: 'Powrót do stacji', docked: 'W stacji',
       idle: 'Bezczynny', paused: 'Wstrzymany', error: 'Błąd' },
+    refused: (r) => `Start odrzucony: ${r}`,
     since: 'rozpoczęto o', end_at: 'koniec około', left: (n) => `zostało ~${n} min`,
   },
 };
@@ -340,6 +347,12 @@ class YeediMapCard extends HTMLElement {
       station: ['station_empty_dustbin', 'station_wash_mop', 'station_dry_mop']
         .map((k) => same.find((e) => e.entity_id.startsWith('button.') && e.translation_key === k))
         .filter(Boolean).map((e) => ({ key: e.translation_key, entity: e.entity_id })) };
+  }
+
+  // The problem as the "problem" sensor words it (translated by Home Assistant).
+  _problemText(problem) {
+    const t = this._hass.localize ? this._hass.localize(`component.yeedi.entity.sensor.problem.state.${problem}`) : '';
+    return (t || String(problem).replace(/_/g, ' ')).toLowerCase();
   }
 
   _otherStates() {
@@ -824,7 +837,12 @@ class YeediMapCard extends HTMLElement {
 
     const hint = this._zoneMode && !this._zone ? `<div class="foot">${esc(text.zone_help)}</div>` : '';
     const buttons = this._show('buttons') ? `<div class="actions">${main}${twice}${clear}${zone}${dock}</div>${hint}` : '';
-    return `${buttons}${fan}${water}${station}${this._show('footer') ? this._lastClean(related, moving) : ''}${this._show('history') ? this._history() : ''}`;
+    // Why the robot refused the last start (missing dustbin...): its error lasts a
+    // second, the reason stays here for a quarter of an hour or until it starts.
+    const rf = st.attributes.start_refused;
+    const refused = rf && rf.problem && !moving && Date.now() - new Date(rf.at).getTime() < 15 * 60e3
+      ? `<div class="refused"><ha-icon icon="mdi:alert-circle-outline"></ha-icon><span>${esc(text.refused(this._problemText(rf.problem)))}</span></div>` : '';
+    return `${buttons}${refused}${fan}${water}${station}${this._show('footer') ? this._lastClean(related, moving) : ''}${this._show('history') ? this._history() : ''}`;
   }
 
   // "Last cleaning: 32 min · 18 m² · 2 h ago", from the statistics sensors.
@@ -1115,6 +1133,9 @@ const STYLE = `
   .mopoff .row { opacity: .45; }
   .mopnote { padding-top: 0; }
   .row:last-child { padding-bottom: 14px; }
+  .refused { display: flex; align-items: center; gap: 8px; margin: 0 16px 10px; padding: 8px 12px; border-radius: 10px; font-size: 13px;
+    background: color-mix(in srgb, var(--warning-color, #ffa600) 16%, transparent); color: var(--primary-text-color); }
+  .refused ha-icon { --mdc-icon-size: 18px; color: var(--warning-color, #ffa600); flex: none; }
   .foot { padding: 2px 16px 12px; font-size: 12px; color: var(--secondary-text-color); }
   .bar { height: 3px; margin: -8px 16px 12px; border-radius: 2px; background: color-mix(in srgb, var(--primary-color) 18%, transparent); overflow: hidden; }
   .bar > div { height: 100%; border-radius: 2px; background: var(--primary-color); transition: width 1s linear; }
