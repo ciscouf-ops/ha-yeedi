@@ -418,3 +418,25 @@ async def test_map_image_for_the_card(hass) -> None:
     data._map_id = "2"
     assert data.image is None and data.as_dict()["image_key"] is None
     data.stop()
+
+
+def test_small_pieces_of_older_robots() -> None:
+    """yeedi vac max: 50 x 50 pieces, one pixel per 10 cm, read on the 5 cm grid."""
+    import zlib
+
+    from custom_components.yeedi.room_rebuild import NOT_IN_USE_CRC32S, floor_plan, piece_pixels
+
+    assert zlib.crc32(bytes(2500)) in NOT_IN_USE_CRC32S and zlib.crc32(bytes(10000)) in NOT_IN_USE_CRC32S
+    small = bytearray(2500)
+    small[0], small[49], small[2499] = 1, 2, 3  # first, end of the first column, last
+    assert piece_pixels(_robot_piece(bytes(small))) == bytes(small)
+    assert piece_pixels(_robot_piece(bytes(1234))) is None
+    big = bytearray(10000)
+    big[0], big[99], big[9999] = 1, 2, 3
+    index = 27
+    coarse, fine = build_grid({index: bytes(small)}), build_grid({index: bytes(big)})
+    # Each pixel of 10 cm covers four pixels of 5 cm, the fine one among them.
+    assert {v: sum(1 for x in coarse if x == v) for v in (1, 2, 3)} == {1: 4, 2: 4, 3: 4}
+    assert all(coarse[i] == v for i, v in enumerate(fine) if v)
+    plan = floor_plan({index: bytes(small)})
+    assert plan["px"] == 50 and (plan["w"], plan["h"]) == (100, 100)

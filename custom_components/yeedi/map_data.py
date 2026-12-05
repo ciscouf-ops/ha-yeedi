@@ -48,7 +48,7 @@ from homeassistant.helpers.storage import Store
 
 from .commands import CleanJobEvent, _cut_short, _room_outlines
 from .const import DOMAIN
-from .room_rebuild import NOT_IN_USE_CRC32, floor_plan, piece_pixels, rebuild_rooms
+from .room_rebuild import NOT_IN_USE_CRC32S, floor_plan, piece_pixels, rebuild_rooms
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -615,7 +615,7 @@ class YeediMapData:
         if not event.requested:
             return
         self._image = {
-            index: crc for index, crc in enumerate(event.values) if crc != NOT_IN_USE_CRC32
+            index: crc for index, crc in enumerate(event.values) if crc not in NOT_IN_USE_CRC32S
         }
         self._image_map_id = event.map_id
         for index in set(self._pieces) - set(self._image):
@@ -823,6 +823,11 @@ class YeediMapData:
         self._schedule_save()
         for listener in list(self._cleaning_listeners):
             listener(dict(self._history[-1]))
+
+    @property
+    def image_pieces_expected(self) -> int:
+        """Pieces the robot says its map image is made of (0 before it said so)."""
+        return len(self._image)
 
     @property
     def image_pieces(self) -> int:

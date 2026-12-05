@@ -188,6 +188,11 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
             self._error = event.description if event.code else None
             if event.code:
                 self._attr_activity = VacuumActivity.ERROR
+            elif self._attr_activity is VacuumActivity.ERROR:
+                # The error is over (a start refused for a missing dustbin lasts a
+                # second): ask the robot where it stands, instead of staying in error
+                # until its next report.
+                self._device.events.request_refresh(self._capability.state.event)
             self.async_write_ha_state()
 
         self._subscribe(self._capability.error.event, on_error)

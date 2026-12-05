@@ -44,7 +44,11 @@ def _device_dump(device: Any, controller: Any) -> dict[str, Any]:
         },
         "firmware": device.fw_version,
         "suction": {"current": suction.current, "options": suction.options} if suction else None,
-        "map": _map_dump(map_data.as_dict(), getattr(map_data, "image_pieces", None))
+        "map": _map_dump(
+            map_data.as_dict(),
+            getattr(map_data, "image_pieces", None),
+            getattr(map_data, "image_pieces_expected", None),
+        )
         if map_data
         else None,
         # What was sent to the robot and what it answered or pushed, most recent last.
@@ -59,7 +63,11 @@ def _water_dump(amount: Any) -> Any:
     return {"min": getattr(amount, "min", None), "max": getattr(amount, "max", None)}
 
 
-def _map_dump(data: dict[str, Any], image_pieces: int | None = None) -> dict[str, Any]:
+def _map_dump(
+    data: dict[str, Any],
+    image_pieces: int | None = None,
+    image_pieces_expected: int | None = None,
+) -> dict[str, Any]:
     """Keep the shape of the map data without the coordinates themselves."""
     return {
         "map_id": data.get("map_id"),
@@ -74,7 +82,11 @@ def _map_dump(data: dict[str, Any], image_pieces: int | None = None) -> dict[str
             }
             for r in data.get("rooms", [])
         ],
+        # Pieces of the map image received, of the ones the robot says it is made of,
+        # and whether the card has a floor to draw.
         "map_image_pieces": image_pieces,
+        "map_image_pieces_expected": image_pieces_expected,
+        "map_image_for_the_card": data.get("image_key") is not None,
         "has_robot_position": data.get("robot") is not None,
         "has_dock_position": data.get("dock") is not None,
         "trace_points": len(data.get("trace") or []),

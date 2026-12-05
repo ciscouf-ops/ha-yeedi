@@ -3,7 +3,9 @@
 Yeedi robots cut the text of a room's outline at about 2048 characters: a large room
 stops halfway. When a right angle cannot close it (``map_data._close_outline``), the
 robot's map image says where its floor is. The image comes in 64 pieces of 100 x 100
-pixels (``getMajorMap`` / ``getMinorMap``), one pixel per 5 cm, as deebot-client reads
+pixels (``getMajorMap`` / ``getMinorMap``), one pixel per 5 cm, or on older robots
+(yeedi vac max: ``pieceWidth: 50``, ``pixel: 100``) of 50 x 50 pixels of 10 cm, read
+here on the same 5 cm grid, each pixel as four. Read as deebot-client reads
 them (``src/map/background_image.rs``): 0 nothing, 1 floor, 2 wall, 3 carpet, 4 not
 scanned, 5 possible obstacle, 6 and more the floor of one room on recent robots.
 
@@ -27,7 +29,10 @@ import zlib
 from deebot_client.rs.util import decompress_base64_data
 
 NOT_IN_USE_CRC32 = 1295764014  # crc32 of an empty piece (deebot-client)
+# The same for the 50 x 50 pieces of the older robots (crc32 of 2500 zeros).
+NOT_IN_USE_CRC32S = frozenset({NOT_IN_USE_CRC32, 3914697721})
 _PIECE = 100
+_SMALL = 50  # side of a piece on the robots whose pixel is 10 cm
 _SIZE = 8 * _PIECE  # pixels per side of the whole map
 _OFFSET = _SIZE // 2
 _PX_MM = 50  # mm per pixel
@@ -44,7 +49,7 @@ def piece_pixels(value: str) -> bytes | None:
         pixels = decompress_base64_data(value)
     except (ValueError, TypeError):
         return None
-    return bytes(pixels) if len(pixels) == _PIECE * _PIECE else None
+    return bytes(pixels) if len(pixels) in (_PIECE * _PIECE, _SMALL * _SMALL) else None
 
 
 def build_grid(pieces: dict[int, bytes]) -> bytearray:
@@ -55,10 +60,21 @@ def build_grid(pieces: dict[int, bytes]) -> bytearray:
     """
     grid = bytearray(_SIZE * _SIZE)
     for index, pixels in pieces.items():
-        if not 0 <= index < 64 or len(pixels) != _PIECE * _PIECE:
+        if not 0 <= index < 64:
             continue
         piece_x = (index // 8) * _PIECE
         piece_y = _SIZE - ((index % 8) + 1) * _PIECE
+        if len(pixels) == _SMALL * _SMALL:
+            # A pixel of 10 cm: the four pixels of 5 cm it covers.
+            for j, value in enumerate(pixels):
+                if value:
+                    gx = piece_x + 2 * (j // _SMALL)
+                    gy = piece_y + _PIECE - 2 - 2 * (j % _SMALL)
+                    for at in (gy * _SIZE + gx, (gy + 1) * _SIZE + gx):
+                        grid[at] = grid[at + 1] = value
+            continue
+        if len(pixels) != _PIECE * _PIECE:
+            continue
         for j, value in enumerate(pixels):
             if value:
                 gx = piece_x + j // _PIECE

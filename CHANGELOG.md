@@ -22,12 +22,15 @@
 ### Walls and floor on the map card
 - **The card draws the walls and the floor of the robot's map behind the rooms**, as the yeedi app does: walls, doorways, carpets and what the robot mapped outside the rooms. It is the robot's own map image (one pixel per 5 cm), the one already used to rebuild the rooms cut short. Nothing more is asked of a robot nobody looks at: the image is fetched when a card shows the map (at most every 30 minutes) and when a cleaning ends, only the pieces that changed; it is kept across restarts. `show: {floor: false}` (or the card editor) hides it. Only tested with a made-up flat so far: feedback on real robots is welcome.
 
+- **Map image of the older robots (yeedi vac max).** Their map image comes in pieces of 50 x 50 pixels of 10 cm, not 100 x 100 of 5 cm: every piece looked in use (64 requests instead of a handful) and none could be read, so the card had no walls and floor (0.2.15b6) and a room cut short was never rebuilt from the image on these robots. Both sizes are read now.
+
 ### Room names and zone estimate
 - **The Home Assistant area of a room is its name everywhere.** Rooms associated with an area (vacuum entity settings → *Clean rooms*) already showed that name on the card; the *current room* sensor, the rooms of the *last cleaning* sensor and of the *cleaning ended* event, and `yeedi.clean_rooms` by name now use it too (they used the robot's generic name, "Living Room"). The robot's name still works in `yeedi.clean_rooms`.
 - **A zone cleaning has a remaining time**, from the area of the zone the robot reports and the rate learned from the rooms (for one pass).
 
 ### Help when something goes wrong
 - **The diagnostics file has the last exchanges with each robot**: what was sent, what the robot answered (refusals such as 20003 "not supported" or 20011 "unknown type", timeouts) and what it pushed, most recent last. Testers no longer need a debug log for most issues. Map and position traffic is only counted (it holds the plan of the home), identifiers and network details are redacted, as for the rest of the file.
+- **The robot no longer stays "in error" after an error that is over.** A start refused for a missing dustbin (error 110) is cleared by the robot within a second, and the vacuum stayed in error on its dock until its next report: its state is asked again as soon as the error is over.
 - **Settings > Repairs: a consumable almost worn out.** A main brush, filter, side brush, dust bag or mop pad at 5 % or less shows there, with what to do; the notice goes away once its counter is reset.
 - **Settings > Repairs**: a robot in experimental mode (unknown model) says so there, with a link to report it, until its model is known; and a local server that lists no robot.
 - Diagnostics also say which rooms are cut short and rebuilt from the map image.
