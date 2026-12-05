@@ -50,6 +50,17 @@ EVENT_START_REFUSED = f"{DOMAIN}_start_refused"
 # An error the robot reports this soon after a start is its refusal to start (a missing
 # dustbin lasts a second, then the robot is "docked" again as if nothing was asked).
 _REFUSED_WITHIN_S = 20.0
+# A start the robot answers "ok" to and then ignores (the vac 2 pro with ``clean``,
+# issue #9): with no cleaning, no error and no refusal after this long, the robot is
+# asked where it stands, and a little later the start is sent the other way.
+_IGNORED_AFTER_S = 20.0
+_IGNORED_GRACE_S = 5.0
+_STARTED = (
+    VacuumActivity.CLEANING,
+    VacuumActivity.PAUSED,
+    VacuumActivity.RETURNING,
+    VacuumActivity.ERROR,
+)
 ATTR_CLEANINGS = "cleanings"
 ATTR_ZONE = "zone"
 SERVICE_CLEAN_ROOMS = "clean_rooms"
@@ -60,6 +71,17 @@ MIN_ZONE_SIDE_M = 1.0  # the robot does a thinner zone in one straight line
 _STOP_WAIT_S = 3.0
 _STOP_POLL_S = 0.2
 _JOB_STATES = (State.CLEANING, State.PAUSED, State.RETURNING)
+
+
+def _other_way(command: Any) -> Any:
+    """The same cleaning sent the other way (clean_V2 for clean, or back), if any."""
+    fallback = getattr(command, "_fallback", None)
+    if not callable(fallback):
+        return None
+    try:
+        return fallback()
+    except NotImplementedError:
+        return None
 
 
 def _min_side(a: float, b: float, minimum: float) -> tuple[float, float]:
@@ -151,6 +173,11 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
         self._error_check: float | None = None
         self._start_asked: float | None = None
         self._refused: dict[str, Any] | None = None
+        # Following a start: did the robot react, the task that checks it, and whether
+        # this robot only starts the other way (clean_V2 instead of clean, or back).
+        self._start_seen = False
+        self._start_watch: asyncio.Task[None] | None = None
+        self._other_way = False
         if suction.supported:
             self._attr_supported_features |= VacuumEntityFeature.FAN_SPEED
             self._attr_fan_speed_list = suction.options
@@ -186,6 +213,8 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
             ):
                 self._error_check = time.monotonic()
                 self._device.events.request_refresh(self._capability.state.event)
+            if activity in _STARTED:
+                self._start_seen = True
             if activity == VacuumActivity.CLEANING:
                 self._refused = None  # it started after all
             self._attr_activity = activity
@@ -196,6 +225,7 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
         async def on_error(event: ErrorEvent) -> None:
             self._error = event.description if event.code else None
             if event.code:
+                self._start_seen = True
                 self._attr_activity = VacuumActivity.ERROR
                 asked, self._start_asked = self._start_asked, None
                 if asked is not None and time.monotonic() - asked < _REFUSED_WITHIN_S:
@@ -272,14 +302,17 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
 
     async def async_return_to_base(self, **kwargs: Any) -> None:
         """Return to the dock."""
+        self._unwatch_start()
         await self._device.execute_command(self._capability.charge.execute())
 
     async def async_stop(self, **kwargs: Any) -> None:
         """Stop cleaning."""
+        self._unwatch_start()
         await self._clean_command(CleanAction.STOP)
 
     async def async_pause(self) -> None:
         """Pause cleaning."""
+        self._unwatch_start()
         await self._clean_command(CleanAction.PAUSE)
 
     async def async_start(self) -> None:
@@ -322,14 +355,80 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
             self._map_data.set_plan(rooms)
 
     async def _clean_command(self, action: CleanAction) -> None:
-        if action in (CleanAction.START, CleanAction.RESUME):
+        command = self._capability.clean.action.command(action)
+        if action is CleanAction.START:
+            await self._send_start(command)
+            return
+        if action is CleanAction.RESUME:
             self._starting()
-        await self._device.execute_command(self._capability.clean.action.command(action))
+        await self._device.execute_command(command)
 
     def _starting(self) -> None:
         """A start is being sent: an error right after it is the robot's refusal."""
         self._start_asked = time.monotonic()
         self._refused = None
+        self._start_seen = False
+
+    async def _send_start(self, command: Any) -> None:
+        """Send a new cleaning, and check that the robot does start.
+
+        Some robots answer "ok" and stay where they are (the vac 2 pro with ``clean``,
+        issue #9). The model table sends them the right command first, but it cannot
+        know every model and firmware: a start that is accepted and followed by nothing
+        (no cleaning, no error) is sent again the other way, once.
+        """
+        self._unwatch_start()
+        if self._other_way and (other := _other_way(command)) is not None:
+            command = other  # what made this robot start last time
+        self._starting()
+        response = await self._device.execute_command(command)
+        if response and _other_way(command) is not None:
+            self._start_watch = asyncio.get_running_loop().create_task(
+                self._retry_ignored_start(command)
+            )
+
+    def _unwatch_start(self) -> None:
+        if self._start_watch is not None:
+            self._start_watch.cancel()
+            self._start_watch = None
+
+    def _start_ignored(self) -> bool:
+        """Accepted, and then nothing: no cleaning, no error, no refusal."""
+        return (
+            not self._start_seen
+            and self._refused is None
+            and self._error is None
+            and self._attr_activity in (VacuumActivity.DOCKED, VacuumActivity.IDLE)
+            # A job the robot reports (getting ready, washing its mop) is a start.
+            and not (self._job is not None and self._job.active)
+        )
+
+    async def _retry_ignored_start(self, command: Any) -> None:
+        await asyncio.sleep(_IGNORED_AFTER_S)
+        if not self._start_ignored():
+            return
+        # Its state may only have been missed: ask the robot before sending anything.
+        self._device.events.request_refresh(self._capability.state.event)
+        await asyncio.sleep(_IGNORED_GRACE_S)
+        if not self._start_ignored() or (other := _other_way(command)) is None:
+            return
+        _LOGGER.warning(
+            'The robot answered "ok" to %s and did not start: sending %s instead.'
+            " Please report it with the model of the robot at"
+            " https://github.com/ciscouf-ops/ha-yeedi/issues",
+            command.NAME,
+            other.NAME,
+        )
+        self._starting()
+        await self._device.execute_command(other)
+        await asyncio.sleep(_IGNORED_AFTER_S)
+        if self._attr_activity is VacuumActivity.CLEANING:
+            self._other_way = True  # until Home Assistant restarts
+
+    async def async_will_remove_from_hass(self) -> None:
+        """Stop following a start."""
+        self._unwatch_start()
+        await super().async_will_remove_from_hass()
 
     def _job_paused(self) -> bool:
         """Does the robot report a paused job (on its dock, or wherever it stopped)?"""
@@ -367,8 +466,7 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
             deadline = time.monotonic() + _STOP_WAIT_S
             while self._has_job() and time.monotonic() < deadline:
                 await asyncio.sleep(_STOP_POLL_S)
-        self._starting()
-        await self._device.execute_command(command)
+        await self._send_start(command)
 
     async def async_locate(self, **kwargs: Any) -> None:
         """Make the robot play a sound."""
