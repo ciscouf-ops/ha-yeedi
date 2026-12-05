@@ -386,15 +386,11 @@ class YeediMapCard extends HTMLElement {
   }
 
   // Docked or idle, with a job the robot reports paused (sent back in the middle of it).
-  // Not a job paused more than 6 hours ago: "Start" is then a new cleaning of the whole
-  // home (RESUME_PAUSED_HOURS of the integration), and the card shows it that way.
+  // The card then shows "Resume" with its stop button, however old the pause is: the
+  // person sees the job and chooses. (vacuum.start, from an automation, only carries on
+  // with a job paused less than 6 hours ago: RESUME_PAUSED_HOURS of the integration.)
   _dockedPaused(st) {
-    const j = this._data && this._data.job;
-    return !!(st && ['docked', 'idle'].includes(st.state) && j && j.paused && !this._oldPause(j));
-  }
-
-  _oldPause(j) {
-    return !!(j && j.paused_since && Date.now() / 1000 - j.paused_since > 6 * 3600);
+    return !!(st && ['docked', 'idle'].includes(st.state) && this._data && this._data.job && this._data.job.paused);
   }
 
   // The job the robot itself reports (rooms or zone), wherever it was started and also
@@ -403,7 +399,7 @@ class YeediMapCard extends HTMLElement {
     const j = this._data && this._data.job;
     const st = this._hass?.states?.[this._config.entity]?.state;
     // A paused job stays on the map, also on the dock; a running one only while it runs.
-    const live = j && ((j.paused && !(['docked', 'idle'].includes(st) && this._oldPause(j))) || ['cleaning', 'paused', 'returning'].includes(st));
+    const live = j && (j.paused || ['cleaning', 'paused', 'returning'].includes(st));
     if (live && ((j.rooms && j.rooms.length) || (j.zones && j.zones.length))) {
       const z = j.zones && j.zones[0];
       return { rooms: j.rooms || [], zone: z ? { x1: z[0], y1: z[1], x2: z[2], y2: z[3] } : null };
@@ -1011,7 +1007,9 @@ class YeediMapCard extends HTMLElement {
       this._toggleRoom(Number(el.dataset.room));
     } else if (el.dataset.act === 'clean') this._cleanSelected();
     else if (el.dataset.act === 'pause') { this._call('pause'); this._wait(['paused', 'idle', 'docked']); }
-    else if (el.dataset.act === 'resume') { this._call('start'); this._wait(['cleaning']); }
+    // An explicit resume: carries on with the paused job whatever its age (a plain
+    // start would clean the whole home again after 6 hours on the dock).
+    else if (el.dataset.act === 'resume') { this._call('send_command', { command: 'resume' }); this._wait(['cleaning']); }
     else if (el.dataset.act === 'stop') { this._call('stop'); this._wait(['idle', 'docked']); }
     else if (el.dataset.act === 'dock') { this._call('return_to_base'); this._wait(['returning', 'docked']); }
     else if (el.dataset.act === 'clear') { this._selected = []; this._zone = null; this._passes = 1; this._render(); }

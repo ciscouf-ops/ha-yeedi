@@ -271,6 +271,17 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
             self._plan(None)
             await self._clean_command(CleanAction.START)
 
+    async def _resume(self) -> None:
+        """Carry on with the robot's paused job, whatever its age; a start without one."""
+        if self._attr_activity is VacuumActivity.PAUSED:
+            await self._clean_command(CleanAction.RESUME)
+        elif self._job_paused():
+            await self._device.execute_command(
+                as_sent(self._capability.clean.action.command(CleanAction.RESUME))
+            )
+        else:
+            await self.async_start()
+
     def _plan(self, rooms: list[int] | None) -> None:
         """Tell the map what the next cleaning covers (for the progress estimate)."""
         if self._map_data is not None:
@@ -334,6 +345,10 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="params_dict"
             )
+        if command == "resume":
+            # The card's "Resume": carry on with the paused job, however old it is.
+            await self._resume()
+            return
         area = self._capability.clean.action.area
         if command in ("spot_area", "custom_area"):
             if area is None:

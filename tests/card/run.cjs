@@ -147,7 +147,7 @@ function eq(a, b, what) { if (norm(a) !== norm(b)) throw new Error(`${what}: ${n
     const head = await page.evaluate(() => document.querySelector('yeedi-map-card').shadowRoot.querySelector('ha-card').textContent);
     eq(/Docked \(paused\)/.test(head), true, 'state text');
     await page.evaluate(() => document.querySelector('yeedi-map-card').shadowRoot.querySelector('[data-act="resume"]').click());
-    eq((await page.evaluate(() => window.calls)).some((c) => c[1] === 'start'), true, 'start (resumed by the integration)');
+    eq((await page.evaluate(() => window.calls)).some((c) => c[1] === 'send_command' && c[2].command === 'resume'), true, 'an explicit resume');
     await page.close();
   });
 
@@ -234,16 +234,12 @@ function eq(a, b, what) { if (norm(a) !== norm(b)) throw new Error(`${what}: ${n
     await page.close();
   });
 
-  await test('docked with a job paused long ago: a new cleaning, not a resume', async () => {
+  await test('docked with a job paused long ago: still Resume and stop, the person chooses', async () => {
     const old = (await open(browser, 'vac2_docked_old_pause')).page;
-    eq(await root(old, '[data-act="resume"]'), 0, 'no resume after 6 hours');
-    eq(await root(old, 'path.selring'), 0, 'the old job is not on the map');
-    const head = await old.evaluate(() => document.querySelector('yeedi-map-card').shadowRoot.querySelector('ha-card').textContent);
-    eq(/paused/.test(head), false, 'state text: docked');
+    eq(await root(old, '.split [data-act="resume"]'), 1, 'resume, also after 6 hours');
+    eq(await root(old, '.split [data-act="stop"]'), 1, 'stop joined to resume');
+    eq(await root(old, 'path.selring'), 2, 'rooms of the paused job');
     await old.close();
-    const recent = (await open(browser, 'vac2_docked_recent_pause')).page;
-    eq(await root(recent, '.split [data-act="resume"]'), 1, 'resume within 6 hours');
-    await recent.close();
   });
 
   await test('show: parts can be hidden', async () => {

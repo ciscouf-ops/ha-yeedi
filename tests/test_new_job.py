@@ -308,3 +308,8 @@ async def test_start_after_a_long_pause_on_the_dock_is_a_new_cleaning(sent) -> N
     map_data.job_paused_since = None
     await vac.async_start()
     assert [c.action for c in device.commands] == [CleanAction.RESUME]
+    # The card's "Resume" (send_command resume) carries on whatever the age of the pause.
+    device.commands.clear()
+    map_data.job_paused_since = time.time() - 30 * 3600
+    await vac.async_send_command("resume")
+    assert [c.action for c in device.commands] == [CleanAction.RESUME]
