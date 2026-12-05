@@ -83,7 +83,8 @@ def _map_dump(
             for r in data.get("rooms", [])
         ],
         # Pieces of the map image received, of the ones the robot says it is made of,
-        # and whether the card has a floor to draw.
+        # and whether the card has a floor to draw (no: the image has no wall, it only
+        # says where the robot went, as on the yeedi vac max).
         "map_image_pieces": image_pieces,
         "map_image_pieces_expected": image_pieces_expected,
         "map_image_for_the_card": data.get("image_key") is not None,

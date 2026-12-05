@@ -91,7 +91,9 @@ _PLAN_CLASS = bytes(
 
 
 def floor_plan(pieces: dict[int, bytes]) -> dict[str, Any] | None:
-    """Floor and walls of the map image, for the background of the card; None if empty.
+    """Floor and walls of the map image, for the background of the card.
+
+    None if the image is empty or has no wall (see below).
 
     Cropped to what the robot has mapped. ``x``, ``y``: top-left corner in robot
     millimetres, ``w`` x ``h`` pixels of ``px`` mm, row by row from the top. ``rle``:
@@ -107,6 +109,10 @@ def floor_plan(pieces: dict[int, bytes]) -> dict[str, Any] | None:
     left = min(_SIZE - len(rows[gy].lstrip(b"\0")) for gy in used)
     right = max(len(rows[gy].rstrip(b"\0")) for gy in used)  # one past the last pixel
     cropped = b"".join(rows[gy][left:right] for gy in range(top, bottom + 1))
+    if 2 not in cropped:
+        # No wall in it: the image of the older robots (yeedi vac max) only says where
+        # the robot went during its last cleaning. Not a plan of the home.
+        return None
     runs = bytearray()
     for value, group in groupby(cropped):
         length = sum(1 for _ in group)

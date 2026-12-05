@@ -440,3 +440,5 @@ def test_small_pieces_of_older_robots() -> None:
     assert all(coarse[i] == v for i, v in enumerate(fine) if v)
     plan = floor_plan({index: bytes(small)})
     assert plan["px"] == 50 and (plan["w"], plan["h"]) == (100, 100)
+    # A real yeedi vac max only sends where it went (1), never a wall: nothing to draw.
+    assert floor_plan({index: bytes(1 if v else 0 for v in small)}) is None
