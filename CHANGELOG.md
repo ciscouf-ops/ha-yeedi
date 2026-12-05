@@ -24,6 +24,7 @@
 
 ### Help when something goes wrong
 - **The diagnostics file has the last exchanges with each robot**: what was sent, what the robot answered (refusals such as 20003 "not supported" or 20011 "unknown type", timeouts) and what it pushed, most recent last. Testers no longer need a debug log for most issues. Map and position traffic is only counted (it holds the plan of the home), identifiers and network details are redacted, as for the rest of the file.
+- **Settings > Repairs: a consumable almost worn out.** A main brush, filter, side brush, dust bag or mop pad at 5 % or less shows there, with what to do; the notice goes away once its counter is reset.
 - **Settings > Repairs**: a robot in experimental mode (unknown model) says so there, with a link to report it, until its model is known; and a local server that lists no robot.
 - Diagnostics also say which rooms are cut short and rebuilt from the map image.
 

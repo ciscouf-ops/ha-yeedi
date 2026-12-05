@@ -426,6 +426,10 @@
     "self_hosted_no_robot": {
       "title": "Serwer lokalny nie widzi żadnego robota",
       "description": "Serwer {server} nie widzi żadnego robota. Robot pojawia się tam dopiero po połączeniu z nim: sprawdź, czy jego DNS wskazuje na serwer i czy akceptuje certyfikaty serwera (README, Self-hosted server). Następnie przeładuj integrację."
+    },
+    "consumable_low": {
+      "title": "{robot}: {component} – {percent} %",
+      "description": "Robot zgłasza, że tej części zostało {percent} %. Wymień ją lub wyczyść, a następnie naciśnij jej przycisk resetowania (strona urządzenia robota lub aplikacja yeedi), aby licznik zaczął od nowa. To powiadomienie wtedy zniknie."
     }
   }
 }

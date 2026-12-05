@@ -82,3 +82,41 @@ async def test_unknown_model_is_a_repair_until_it_is_known(hass: HomeAssistant) 
     assert issue.translation_placeholders["name"] == "Robbie"
     assert issue.learn_more_url.endswith("/issues")
     await controller.teardown()
+
+
+async def test_worn_consumable_notice(hass: HomeAssistant) -> None:
+    """A consumable at 5 % or less shows in Settings > Repairs, until it is reset."""
+    from deebot_client import hardware as dc_hardware
+    from deebot_client.events import LifeSpan, LifeSpanEvent
+
+    from custom_components.yeedi import sensor
+    from custom_components.yeedi.hardware import register_yeedi_models
+
+    from .conftest import FakeDevice
+    from .test_platforms import _ready
+
+    register_yeedi_models()
+    device = FakeDevice(capabilities=dc_hardware._DEVICES["04z443"].capabilities)  # noqa: SLF001
+    caps = device.capabilities.life_span
+    entity = next(
+        sensor.YeediLifespanSensor(device, caps, d)
+        for d in sensor.LIFESPAN_ENTITY_DESCRIPTIONS
+        if d.component is LifeSpan.FILTER
+    )
+    _ready(entity)
+    entity.hass = hass
+    await entity.async_added_to_hass()
+    issues = ir.async_get(hass)
+    issue_id = "consumable_did123_filter"
+
+    await device.events.emit(LifeSpanEvent(LifeSpan.FILTER, 40.0, 3600))
+    assert issues.async_get_issue(DOMAIN, issue_id) is None
+    await device.events.emit(LifeSpanEvent(LifeSpan.BRUSH, 2.0, 60))  # another part
+    assert issues.async_get_issue(DOMAIN, issue_id) is None
+    await device.events.emit(LifeSpanEvent(LifeSpan.FILTER, 4.4, 300))
+    issue = issues.async_get_issue(DOMAIN, issue_id)
+    assert issue is not None and issue.translation_key == "consumable_low"
+    assert issue.translation_placeholders["percent"] == "4"
+    assert issue.translation_placeholders["robot"] == "yeedi"
+    await device.events.emit(LifeSpanEvent(LifeSpan.FILTER, 100.0, 9000))  # reset
+    assert issues.async_get_issue(DOMAIN, issue_id) is None

@@ -426,6 +426,10 @@
     "self_hosted_no_robot": {
       "title": "The local server lists no robot",
       "description": "The server at {server} lists no robot. A robot shows up there once it has connected to it: check that its DNS points to the server and that it accepts the server's certificates (README, Self-hosted server). Then reload the integration."
+    },
+    "consumable_low": {
+      "title": "{robot}: {component} at {percent} %",
+      "description": "The robot reports {percent} % left for this part. Replace or clean it, then press its reset button (on the robot's device page, or in the yeedi app) so that its counter starts again. This notice then goes away."
     }
   }
 }

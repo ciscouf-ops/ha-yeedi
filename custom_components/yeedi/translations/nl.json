@@ -426,6 +426,10 @@
     "self_hosted_no_robot": {
       "title": "De lokale server toont geen robot",
       "description": "De server {server} toont geen robot. Een robot verschijnt daar pas als hij ermee verbonden is: controleer dat zijn DNS naar de server wijst en dat hij de certificaten van de server accepteert (README, Self-hosted server). Herlaad daarna de integratie."
+    },
+    "consumable_low": {
+      "title": "{robot}: {component} op {percent} %",
+      "description": "De robot meldt dat er nog {percent} % over is voor dit onderdeel. Vervang of reinig het en druk daarna op de bijbehorende resetknop (apparaatpagina van de robot of de yeedi-app) zodat de teller opnieuw begint. Deze melding verdwijnt dan."
     }
   }
 }

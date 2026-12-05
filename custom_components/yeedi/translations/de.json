@@ -426,6 +426,10 @@
     "self_hosted_no_robot": {
       "title": "Der lokale Server führt keinen Roboter",
       "description": "Der Server {server} führt keinen Roboter. Ein Roboter erscheint dort erst, wenn er sich mit ihm verbunden hat: Prüfe, dass sein DNS auf den Server zeigt und dass er die Zertifikate des Servers akzeptiert (README, Self-hosted server). Lade danach die Integration neu."
+    },
+    "consumable_low": {
+      "title": "{robot}: {component} bei {percent} %",
+      "description": "Der Roboter meldet {percent} % Restlebensdauer für dieses Teil. Ersetzen oder reinigen Sie es und drücken Sie dann die zugehörige Zurücksetzen-Taste (Geräteseite des Roboters oder yeedi-App), damit der Zähler neu beginnt. Dieser Hinweis verschwindet dann."
     }
   }
 }

@@ -21,6 +21,9 @@ SUPPORTED_LIFESPANS = (
     LifeSpan.ROUND_MOP,
 )
 
+# A consumable at this percentage or less gets a notice in Settings > Repairs.
+CONSUMABLE_LOW_PERCENT = 5
+
 # Options
 CONF_STATION = "station"  # the robot has an auto-empty station (optional on some models)
 # Robot error codes (deebot-client ERROR_CODES) grouped into what the user has to do.

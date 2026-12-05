@@ -28,11 +28,18 @@ from homeassistant.components.sensor import (
 from homeassistant.components.sensor import RestoreSensor
 from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfArea, UnitOfTime
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import StateType
 from homeassistant.util import dt as dt_util
 
-from .const import PROBLEM_CODES, PROBLEM_OPTIONS, SUPPORTED_LIFESPANS
+from .const import (
+    CONSUMABLE_LOW_PERCENT,
+    DOMAIN,
+    PROBLEM_CODES,
+    PROBLEM_OPTIONS,
+    SUPPORTED_LIFESPANS,
+)
 from .controller import YeediConfigEntry
 from .entity import (
     YeediCapabilityEntityDescription,
@@ -316,8 +323,35 @@ class YeediLifespanSensor(YeediDescriptionEntity[CapabilityLifeSpan], SensorEnti
             if event.type == self.entity_description.component:
                 self._attr_native_value = self.entity_description.value_fn(event)
                 self.async_write_ha_state()
+                self._notice(event.percent)
 
         self._subscribe(self._capability.event, on_event)
+
+    def _notice(self, percent: float) -> None:
+        """Settings > Repairs: say so while the part is almost worn out."""
+        issue_id = (
+            f"consumable_{self._device.device_info['did']}"
+            f"_{self.entity_description.component.name.lower()}"
+        )
+        if percent > CONSUMABLE_LOW_PERCENT:
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+            return
+        info = self._device.device_info
+        # The translated name of the entity ("Filter lifespan"), once it is on its platform.
+        name = self.name if self.platform_data is not None else None
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="consumable_low",
+            translation_placeholders={
+                "robot": str(info.get("nick") or info.get("deviceName") or "yeedi"),
+                "component": name if isinstance(name, str) else self.entity_description.key,
+                "percent": str(round(percent)),
+            },
+        )
 
 
 class YeediProgressSensor(YeediDescriptionEntity[YeediMapData], SensorEntity):

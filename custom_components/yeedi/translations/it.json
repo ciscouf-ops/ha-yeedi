@@ -426,6 +426,10 @@
     "self_hosted_no_robot": {
       "title": "Il server locale non elenca alcun robot",
       "description": "Il server {server} non elenca alcun robot. Un robot vi compare solo dopo essersi collegato: verifica che il suo DNS punti al server e che accetti i certificati del server (README, Self-hosted server). Poi ricarica l'integrazione."
+    },
+    "consumable_low": {
+      "title": "{robot}: {component} al {percent} %",
+      "description": "Il robot indica che resta il {percent} % per questo componente. Sostituiscilo o puliscilo, poi premi il relativo pulsante di azzeramento (pagina del dispositivo del robot o app yeedi) per far ripartire il contatore. Questo avviso scomparirà."
     }
   }
 }

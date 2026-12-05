@@ -59,7 +59,7 @@ yeedi is an Ecovacs brand: the robots speak the same protocol as the Deebots, bu
 - Switches: **continuous cleaning**, **carpet boost**, **advanced mode**, and on the robots that have them **child lock**, **obstacle avoidance (TrueDetect)**, **voice assistant**, **edge cleaning**, **multiple maps**…; numbers: **volume**, and on recent models **passes per cleaning** and **mop wash interval**. Each robot only gets the settings its model declares. A do-not-disturb schedule is not available: deebot-client does not support it yet.
 - Buttons: **relocate**, **reset** of each consumable counter, **clear the map** (disabled by default; ⚠️ it deletes the map on the robot, so in the yeedi app too, and you have to map your home again); with the *auto-empty station* option (integration → Configure): **empty the dustbin** button and **auto-empty** select
 - **Map card included**: rooms, dock, robot and trace of the current cleaning, room selection by tapping the map (numbered in the order they will be cleaned, also during a cleaning, the current room in colour), zone cleaning by drawing a rectangle, **x2** to clean them twice, no-mop zones and virtual walls, recent cleanings (optional)
-- Diagnostics with the last exchanges with each robot (what it was sent and answered), and **Settings > Repairs** notices for an unknown model
+- Diagnostics with the last exchanges with each robot (what it was sent and answered), and **Settings > Repairs** notices for an unknown model and for a consumable almost worn out (5 % or less)
 
 ## Installation
 
