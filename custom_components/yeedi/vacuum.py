@@ -38,7 +38,7 @@ from .commands import CleanJobEvent, as_sent
 from .const import DOMAIN
 from .controller import YeediConfigEntry
 from .entity import YeediEntity
-from .map_data import YeediMapData
+from .map_data import YeediMapData, area_names
 from .suction import YeediSuction
 
 _LOGGER = logging.getLogger(__name__)
@@ -372,6 +372,10 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
         if isinstance(room, int) or str(room).isdigit():
             return int(room)
         wanted = slugify(str(room))
+        # The name shown on the map first: the Home Assistant area of the room.
+        for room_id, name in area_names(self.hass, self.entity_id).items():
+            if slugify(name) == wanted and room_id.lstrip("-").isdigit():
+                return int(room_id)
         for r in self._rooms.rooms if self._rooms else []:
             if slugify(r.name) == wanted:
                 return r.id

@@ -28,3 +28,26 @@ async def test_find_map_data_needs_a_yeedi_entity(hass) -> None:
     other = registry.async_get_or_create("vacuum", "other", "x")
     assert _find_map_data(hass, other.entity_id) is None
     assert _find_map_data(hass, "vacuum.nope") is None
+
+
+async def test_area_names_are_the_room_names_everywhere(hass, device) -> None:
+    """Sensors, history and yeedi.clean_rooms use the area a room is associated with."""
+    from custom_components.yeedi.map_data import YeediMapData
+
+    entry = MockConfigEntry(domain=DOMAIN)
+    entry.add_to_hass(hass)
+    kitchen = ar.async_get(hass).async_create("Cuisine")
+    registry = er.async_get(hass)
+    did = device.device_info["did"]
+    reg_entry = registry.async_get_or_create("vacuum", DOMAIN, f"{did}_vacuum", config_entry=entry)
+    map_data = YeediMapData(hass, device)
+    map_data._rooms = {
+        1: {"id": 1, "name": "Living Room", "outline": []},
+        2: {"id": 2, "name": "Kitchen", "outline": []},
+    }
+    assert map_data.room_names() == {1: "Living Room", 2: "Kitchen"}
+    registry.async_update_entity_options(
+        reg_entry.entity_id, "vacuum", {"area_mapping": {kitchen.id: ["m1_2", "m1_9"]}}
+    )
+    # Room 9 is not on the map: no name for it.
+    assert map_data.room_names() == {1: "Living Room", 2: "Cuisine"}

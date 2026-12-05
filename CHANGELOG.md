@@ -18,6 +18,10 @@
 - **A local server that lists no robot stops the setup**, with what to check: a robot shows up there only once it has connected to the server (not when signing in again). Later on, the same shows in Settings > Repairs.
 - **An MQTT address without `mqtt://` or `mqtts://` says it is not valid** (it was an unexpected error), and `mqtt://` (Bumper's port 1883, no TLS) works with the certificate check off.
 
+### Room names and zone estimate
+- **The Home Assistant area of a room is its name everywhere.** Rooms associated with an area (vacuum entity settings → *Clean rooms*) already showed that name on the card; the *current room* sensor, the rooms of the *last cleaning* sensor and of the *cleaning ended* event, and `yeedi.clean_rooms` by name now use it too (they used the robot's generic name, "Living Room"). The robot's name still works in `yeedi.clean_rooms`.
+- **A zone cleaning has a remaining time**, from the area of the zone the robot reports and the rate learned from the rooms (for one pass).
+
 ### Help when something goes wrong
 - **The diagnostics file has the last exchanges with each robot**: what was sent, what the robot answered (refusals such as 20003 "not supported" or 20011 "unknown type", timeouts) and what it pushed, most recent last. Testers no longer need a debug log for most issues. Map and position traffic is only counted (it holds the plan of the home), identifiers and network details are redacted, as for the rest of the file.
 - **Settings > Repairs**: a robot in experimental mode (unknown model) says so there, with a link to report it, until its model is known; and a local server that lists no robot.

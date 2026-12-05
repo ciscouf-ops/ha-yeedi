@@ -42,10 +42,12 @@ from deebot_client.events import (
 from deebot_client.events.map import MapInfoEvent
 from deebot_client.models import State
 
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.helpers import area_registry as ar, entity_registry as er
 from homeassistant.helpers.storage import Store
 
 from .commands import CleanJobEvent, _cut_short, _room_outlines
+from .const import DOMAIN
 from .room_rebuild import NOT_IN_USE_CRC32, piece_pixels, rebuild_rooms
 
 _LOGGER = logging.getLogger(__name__)
@@ -192,6 +194,31 @@ def _position_kind(position: Any) -> str:
     return ""
 
 
+def area_names(hass: HomeAssistant, entity_id: str) -> dict[str, str]:
+    """Return {room id: HA area name} from the vacuum's segment-to-area mapping.
+
+    Home Assistant lets the user associate the robot's segments with the areas of the
+    home (entity settings of the vacuum). Those area names are the names of the rooms
+    everywhere (card, sensors, history, ``yeedi.clean_rooms``), so the rooms are named
+    once, in one place: the robot only knows generic names, and the names given in the
+    yeedi app do not come through the cloud.
+    """
+    entry = er.async_get(hass).async_get(entity_id)
+    if entry is None:
+        return {}
+    mapping = (entry.options.get("vacuum") or {}).get("area_mapping") or {}
+    areas = ar.async_get(hass)
+    out: dict[str, str] = {}
+    for area_id, segment_ids in mapping.items():
+        area = areas.async_get_area(area_id)
+        if area is None:
+            continue
+        for segment_id in segment_ids:
+            # segment id = "<map id>_<room id>"
+            out[str(segment_id).rpartition("_")[2]] = area.name
+    return out
+
+
 class YeediMapData:
     """Collects the map data of one robot and tells listeners when it changes."""
 
@@ -252,6 +279,30 @@ class YeediMapData:
         )
         self._save_handle: asyncio.TimerHandle | None = None
 
+    # ------------------------------------------------------------------ names
+
+    def _vacuum_entity_id(self) -> str | None:
+        """Entity id of the robot's vacuum entity (it holds the room-to-area mapping)."""
+        return er.async_get(self._hass).async_get_entity_id(
+            "vacuum", DOMAIN, f"{self._device.device_info['did']}_vacuum"
+        )
+
+    def room_names(self) -> dict[int, str]:
+        """Name of each room: its Home Assistant area when it has one, else the robot's."""
+        names = {i: r.get("name") or "" for i, r in self._rooms.items()}
+        entity_id = self._vacuum_entity_id()
+        if entity_id is not None:
+            for room_id, name in area_names(self._hass, entity_id).items():
+                if room_id.lstrip("-").isdigit() and int(room_id) in names:
+                    names[int(room_id)] = name
+        return names
+
+    @callback
+    def _on_registry_update(self, event: Event) -> None:
+        """The rooms were associated with other areas: sensors show the new names."""
+        if event.data.get("entity_id") == self._vacuum_entity_id():
+            self._schedule_notify()
+
     # ------------------------------------------------------------------ setup
 
     async def async_start(self) -> None:
@@ -301,6 +352,9 @@ class YeediMapData:
             events.subscribe(MapInfoEvent, self._on_outlines),
             events.subscribe(StatsEvent, self._on_stats),
             events.subscribe(CleanJobEvent, self._on_job),
+            self._hass.bus.async_listen(
+                er.EVENT_ENTITY_REGISTRY_UPDATED, self._on_registry_update
+            ),
         ]
 
     def stop(self) -> None:
@@ -633,7 +687,7 @@ class YeediMapData:
         if minutes < 1:
             return
         self._recorded = start
-        names = {r["id"]: r.get("name") or "" for r in self._rooms.values()}
+        names = self.room_names()
         self._history.append(
             {
                 "start": round(start),
@@ -736,11 +790,26 @@ class YeediMapData:
         """Minutes to clean a room: learned, else from its area and the learned rate."""
         if (learned := self._durations.get(room_id)) is not None:
             return max(_MIN_ROOM_MINUTES, learned)
+        area = self._room_area(room_id)
+        return max(_MIN_ROOM_MINUTES, area * self._rate()) if area else 8.0
+
+    def _rate(self) -> float:
+        """Minutes per m²: what the rooms cleaned so far taught, else a first-pass rate."""
         known = [(self._room_area(i), m) for i, m in self._durations.items()]
         known = [(a, m) for a, m in known if a > 0]
-        rate = sum(m for _, m in known) / sum(a for a, _ in known) if known else _DEFAULT_RATE
-        area = self._room_area(room_id)
-        return max(_MIN_ROOM_MINUTES, area * rate) if area else 8.0
+        return sum(m for _, m in known) / sum(a for a, _ in known) if known else _DEFAULT_RATE
+
+    def _zone_minutes(self) -> float | None:
+        """Minutes to clean the zones of the job the robot reports; None without one.
+
+        From their area and the learned rate, for one pass (the robot does not say how
+        many it was asked for).
+        """
+        zones = self._job.zones if self._job is not None else ()
+        area = sum(
+            abs(z[2] - z[0]) * abs(z[3] - z[1]) / 1e6 for z in zones if len(z) >= 4
+        )
+        return max(1.0, area * self._rate()) if area > 0 else None
 
     def estimate(self) -> dict[str, Any] | None:
         """Where the cleaning stands: room, minutes left, estimated end; None when idle."""
@@ -769,10 +838,11 @@ class YeediMapData:
                     continue  # done
                 else:
                     remaining += est
-        room = self._rooms.get(self._room_id) if self._room_id is not None else None
+        elif self._plan == [] and (zone := self._zone_minutes()) is not None:
+            remaining = max(1.0, zone - elapsed)
         result: dict[str, Any] = {
             "room_id": self._room_id,
-            "room": (room or {}).get("name") or None,
+            "room": self.room_names().get(self._room_id) or None,
             "started": self._trace_start,
             "elapsed_minutes": round(elapsed, 1),
             "remaining_minutes": None if remaining is None else round(remaining),

@@ -230,6 +230,23 @@ async def test_zone_has_no_room_estimate(hass, device) -> None:
     data.stop()
 
 
+async def test_zone_estimate_from_its_area(hass, device) -> None:
+    """A zone the robot reports is estimated from its area (12 m² at 1.2 min/m²)."""
+    from custom_components.yeedi.commands import CleanJobEvent
+
+    data = YeediMapData(hass, device)
+    await data.async_start()
+    data.set_plan([])
+    await device.events.emit(StateEvent(State.CLEANING))
+    await device.events.emit(
+        CleanJobEvent(active=True, kind="customArea", motion="working", zones=((0.0, 0.0, 4000.0, 3000.0),))
+    )
+    p = data.estimate()
+    assert p["remaining_minutes"] == 14 and p["end"] is not None and p["planned"] == []
+    assert 0 <= p["progress"] <= 99
+    data.stop()
+
+
 async def test_outlines_from_the_ecovacs_map_info(hass, device) -> None:
     """M16 Infinity: the outlines come in an Ecovacs-marked onMapInfo_V2 (MapInfoEvent)."""
     import base64

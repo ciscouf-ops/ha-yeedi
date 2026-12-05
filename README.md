@@ -187,7 +187,7 @@ While the robot cleans, or is paused, the map shows the rooms (in their order) o
   <img src="docs/card-paused.png" width="300" alt="Map card with the robot paused: the rooms of its job, Resume with its stop button, and Dock">
 </p>
 
-Room names come, in this order, from `room_names`, from the Home Assistant area each room is associated with (vacuum entity settings → segments), and from the robot.
+Room names come, in this order, from `room_names`, from the Home Assistant area each room is associated with (vacuum entity settings → segments), and from the robot. The area names are also the ones of the sensors (current room, last cleaning), of the *cleaning ended* event and of `yeedi.clean_rooms`.
 
 Tap rooms to choose them (the numbers give the cleaning order), then **Clean**; **x2** cleans them twice. With no room chosen, **Clean** starts a full cleaning. After a tap the button stays grey until the robot reports its new state. The trace is drawn from the positions the robot reports while it cleans, as a band the width of the robot. The robot only sends its outlines as coarse staircases: the card absorbs steps shorter than 22 cm and keeps the angles straight.
 
@@ -200,7 +200,7 @@ yeedi robots only send the outline of their rooms now and then, mostly while cle
 - Only the yeedi vac max, the yeedi vac station, the yeedi M16 Infinity, the yeedi M12 Pro+ and the yeedi 2 hybrid have been tested. Other models may expose different settings or report their map differently.
 - Room names are the generic ones reported by the robot (Living room, Bedroom…). Custom names from the yeedi app are not available through the cloud API.
 - No map image (walls and floor) as in the yeedi app: the card draws the outline of the rooms reported by the robot. The robot cuts the outline of a large room at about 2048 characters; such a room is rebuilt from the robot's map image when it can be, else closed with a right angle (#5).
-- The remaining time is an estimate: it starts from the room areas (1.2 min/m²) and improves with each cleaning, as the integration learns how long each room takes. A zone cleaning has no estimate.
+- The remaining time is an estimate: it starts from the room areas (1.2 min/m²) and improves with each cleaning, as the integration learns how long each room takes. A zone cleaning is estimated from its area, for one pass.
 - The robot does not report the mop-only setting: the integration keeps the last one set from Home Assistant. Changing the suction level in the yeedi app turns mop only off in Home Assistant.
 - The account must not require a device verification e-mail more than once; if yeedi asks for a code, the flow will prompt for it.
 

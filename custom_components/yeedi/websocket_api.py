@@ -13,14 +13,10 @@ from homeassistant.components import websocket_api
 from homeassistant.auth.permissions.const import POLICY_READ
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import Unauthorized
-from homeassistant.helpers import (
-    area_registry as ar,
-    config_validation as cv,
-    entity_registry as er,
-)
+from homeassistant.helpers import config_validation as cv, entity_registry as er
 
 from .const import DOMAIN
-from .map_data import YeediMapData
+from .map_data import YeediMapData, area_names as _area_names
 
 
 def _find_map_data(hass: HomeAssistant, entity_id: str) -> YeediMapData | None:
@@ -41,29 +37,6 @@ def _find_map_data(hass: HomeAssistant, entity_id: str) -> YeediMapData | None:
         if entry.unique_id.startswith(f"{did}_"):
             return map_data
     return None
-
-
-def _area_names(hass: HomeAssistant, entity_id: str) -> dict[str, str]:
-    """Return {room id: HA area name} from the vacuum's segment-to-area mapping.
-
-    Home Assistant lets the user associate the robot's segments with the areas of the
-    home (entity settings of the vacuum). The card shows those area names, so the
-    rooms are named once, in one place.
-    """
-    entry = er.async_get(hass).async_get(entity_id)
-    if entry is None:
-        return {}
-    mapping = (entry.options.get("vacuum") or {}).get("area_mapping") or {}
-    areas = ar.async_get(hass)
-    out: dict[str, str] = {}
-    for area_id, segment_ids in mapping.items():
-        area = areas.async_get_area(area_id)
-        if area is None:
-            continue
-        for segment_id in segment_ids:
-            # segment id = "<map id>_<room id>"
-            out[str(segment_id).rpartition("_")[2]] = area.name
-    return out
 
 
 @callback
