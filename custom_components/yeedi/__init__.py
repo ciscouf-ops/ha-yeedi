@@ -6,6 +6,7 @@ import hashlib
 import json
 import logging
 from pathlib import Path
+from typing import Any
 
 from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import StaticPathConfig
@@ -19,7 +20,7 @@ from homeassistant.helpers import (
 from homeassistant.helpers.typing import ConfigType
 
 from . import websocket_api
-from .const import DOMAIN
+from .const import CONF_SINGLE_MAP, DOMAIN
 from .controller import YeediConfigEntry, YeediController, no_robot_issue_id
 
 _LOGGER = logging.getLogger(__name__)
@@ -68,6 +69,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: YeediConfigEntry) -> boo
     entry.async_on_unload(controller.teardown)
     await controller.initialize()
     entry.runtime_data = controller
+    controller.reload_key = _reload_key(entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     _forget_multi_map_entities(hass, controller)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
@@ -107,6 +109,23 @@ async def async_remove_entry(hass: HomeAssistant, entry: YeediConfigEntry) -> No
     ir.async_delete_issue(hass, DOMAIN, no_robot_issue_id(entry.entry_id))
 
 
+def _reload_key(entry: YeediConfigEntry) -> tuple[Any, ...]:
+    """What the entities are built from: the options and the single-map robots."""
+    return (
+        tuple(sorted(entry.options.items())),
+        tuple(entry.data.get(CONF_SINGLE_MAP, ())),
+    )
+
+
 async def _async_options_updated(hass: HomeAssistant, entry: YeediConfigEntry) -> None:
-    """Reload the entry when its options change (station on/off)."""
+    """Reload the entry when its options change (station on/off), or a robot is found
+    to keep a single map.
+
+    Not for the rest of its data: the account credentials are stored there each time
+    the yeedi cloud renews them, and a reload then made every entity unavailable for a
+    few seconds, every few days, for nothing.
+    """
+    controller = getattr(entry, "runtime_data", None)
+    if controller is not None and getattr(controller, "reload_key", None) == _reload_key(entry):
+        return
     await hass.config_entries.async_reload(entry.entry_id)

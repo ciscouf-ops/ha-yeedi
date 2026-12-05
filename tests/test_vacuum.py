@@ -156,6 +156,7 @@ async def test_start_refused_by_the_robot_is_kept() -> None:
 
     from deebot_client.events import ErrorEvent, StateEvent
     from deebot_client.models import State
+    from homeassistant.components.vacuum import VacuumActivity
 
     device, vac = _vacuum()
     vac.async_get_last_state = AsyncMock(return_value=None)
@@ -167,6 +168,16 @@ async def test_start_refused_by_the_robot_is_kept() -> None:
     async def emit(event_type, event) -> None:
         for handler in list(device.events.handlers[event_type]):
             await handler(event)
+
+    # What recent robots report through the same event without it being a problem
+    # ("position updated") is neither an error nor a refusal, even right after a start.
+    await vac.async_start()
+    await emit(error_event, ErrorEvent(1071, "Position updated"))
+    assert vac.extra_state_attributes["start_refused"] is None
+    assert vac.extra_state_attributes["error"] is None
+    assert vac.activity != VacuumActivity.ERROR
+    vac.hass.bus.async_fire.assert_not_called()
+    vac._start_asked = None
 
     # An error with no start before it is only an error.
     await emit(error_event, ErrorEvent(110, "NoDustBox"))
@@ -282,6 +293,19 @@ async def test_start_accepted_then_ignored_is_sent_the_other_way(monkeypatch) ->
     await vac.async_return_to_base()
     await asyncio.sleep(0.08)
     assert other not in device.commands
+
+    # The robot answered that it does not know the command: its fallback has just been
+    # sent by the command itself, nothing more to try.
+    device, vac, emit = await setup()
+
+    async def unknown(command):
+        device.commands.append(command)
+        return {"ret": "ok", "resp": {"body": {"code": 20003, "msg": "rcp not support"}}}
+
+    device.execute_command = unknown
+    await vac.async_start()
+    await asyncio.sleep(0.08)
+    assert device.commands == [start]
 
     # The robot did not get the command (out of reach): nothing to send again.
     device, vac, emit = await setup()

@@ -233,6 +233,11 @@ def _not_supported(
     return isinstance(body, dict) and body.get("code") in codes
 
 
+def fallback_was_used(response: dict[str, Any] | None) -> bool:
+    """Did the robot answer that it does not know the command (its fallback then ran)?"""
+    return bool(response) and _not_supported(response, (_NOT_SUPPORTED, _UNKNOWN_TYPE))
+
+
 class _WithFallback:
     """Mixin, before an ``ExecuteCommand``: run ``_fallback()`` when the robot does not
     support the command."""

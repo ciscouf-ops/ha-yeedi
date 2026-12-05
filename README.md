@@ -50,6 +50,7 @@ yeedi is an Ecovacs brand: the robots speak the same protocol as the Deebots, bu
 - `vacuum` entity: start, pause, stop, return to dock, locate, fan speed (Standard / Max / Max+) and **mop only** (vacuum motor off)
 - Room cleaning with the native **segments** of Home Assistant (`vacuum.clean_area`), rooms cleaned in the order given
 - Actions **`yeedi.clean_rooms`** (by room number *or name*) and **`yeedi.clean_zone`** (a rectangle in metres), plus `vacuum.send_command` with `spot_area` / `custom_area`
+- **Why a start was refused**: when the robot cannot start (dustbin not in place, lifted, low battery…), the reason stays on the map card for a quarter of an hour, in the `start_refused` attribute of the vacuum (`problem`, `code`, `at`) and in a `yeedi_start_refused` event, for a notification
 - Sensors: battery, **problem** (what is wrong, in words: stuck, brush tangled, dustbin full, dock not found…, with the robot code as an attribute), error code, area and duration of the last cleaning, totals, consumables (main brush, filter, side brush, and dust bag and mop pad on the robots that report them)
 - **Last cleaning** sensor: when the last cleaning ended, with its duration, area, the rooms in the order they were cleaned and whether it finished on the dock; the last 10 cleanings are in its `history` attribute. Recorded by ha-yeedi from the moment you install this version.
 - **Cleaning ended** event: fires `finished` (back on the dock) or `stopped`, with the same details, for a notification at the end of a cleaning (trigger on the state of the event entity)
@@ -148,6 +149,23 @@ data:
 ```
 
 The room ids and names are in the `rooms` attribute of the vacuum entity.
+
+### When the robot refuses to start
+
+A robot that cannot start reports an error for about a second, then is "docked" again. The integration keeps the reason and fires an event, which an automation can turn into a notification:
+
+```yaml
+triggers:
+  - trigger: event
+    event_type: yeedi_start_refused
+actions:
+  - action: notify.mobile_app_phone
+    data:
+      title: Vacuum
+      message: "Start refused: {{ trigger.event.data.problem }}"
+```
+
+The event carries `entity_id`, `problem` (the state of the problem sensor: `no_dustbin`, `lifted`, `low_battery`…), `code` (the robot's own code) and `at`.
 
 ## Map card
 

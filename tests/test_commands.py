@@ -25,7 +25,6 @@ def _info(sections: list) -> str:
 
 
 def _handle(data: dict) -> tuple[HandlingState, list]:
-    from unittest.mock import MagicMock
 
     bus = MagicMock()
     result = OnYeediMapInfoV2.handle(bus, {"header": {}, "body": {"data": data}})
@@ -87,7 +86,6 @@ def test_map_trace_info_answer_is_accepted() -> None:
 
     from custom_components.yeedi.commands import GetMapTraceOrInfo
 
-    from unittest.mock import MagicMock
 
     bus = MagicMock()
     data = {"mid": "1", "batid": "x", "serial": "1", "index": "0", "type": "0", "info": "", "infoSize": 0}
@@ -98,7 +96,6 @@ def test_map_trace_info_answer_is_accepted() -> None:
 
 def test_map_info_v2_without_data_is_accepted() -> None:
     """Issue #9: the vac 2 pro answers getMapInfo_V2 with code 0 and no data."""
-    from unittest.mock import MagicMock
 
     from deebot_client.message import HandlingState
 

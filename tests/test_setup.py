@@ -245,3 +245,45 @@ async def test_single_map_robots_are_found_by_asking_them() -> None:
     controller._devices = [answers, offline]  # noqa: SLF001
     await controller.async_detect_single_map(delay=0)
     update.assert_not_called()
+
+
+async def test_entry_reloads_only_for_what_its_entities_are_built_from() -> None:
+    """New account credentials do not reload the entry; options and single-map robots do."""
+    from unittest.mock import AsyncMock, MagicMock
+
+    from custom_components.yeedi import _async_options_updated, _reload_key
+    from custom_components.yeedi.const import CONF_ACCOUNT_CREDENTIALS, CONF_SINGLE_MAP
+
+    entry = MagicMock(entry_id="E", options={"station": False}, data={"username": "me"})
+    entry.runtime_data = MagicMock(reload_key=_reload_key(entry))
+    hass = MagicMock()
+    hass.config_entries.async_reload = AsyncMock()
+
+    entry.data = {**entry.data, CONF_ACCOUNT_CREDENTIALS: {"token": "new"}}
+    await _async_options_updated(hass, entry)
+    hass.config_entries.async_reload.assert_not_called()
+
+    entry.options = {"station": True}
+    await _async_options_updated(hass, entry)
+    hass.config_entries.async_reload.assert_awaited_once_with("E")
+
+    hass.config_entries.async_reload.reset_mock()
+    entry.runtime_data.reload_key = _reload_key(entry)
+    entry.data = {**entry.data, CONF_SINGLE_MAP: ["did1"]}
+    await _async_options_updated(hass, entry)
+    hass.config_entries.async_reload.assert_awaited_once_with("E")
+
+
+async def test_diagnostics_hide_the_single_map_robots() -> None:
+    """The entry keeps robot identifiers (single_map): never in the diagnostics."""
+    from unittest.mock import MagicMock
+
+    from custom_components.yeedi.const import CONF_SINGLE_MAP
+    from custom_components.yeedi.diagnostics import async_get_config_entry_diagnostics
+
+    entry = MagicMock(data={"country": "FR", CONF_SINGLE_MAP: ["secret-did-1", "secret-did-2"]})
+    entry.runtime_data = MagicMock(devices=[])
+    dump = await async_get_config_entry_diagnostics(MagicMock(), entry)
+    assert "secret-did" not in json.dumps(dump, default=str)
+    assert dump["single_map_robots"] == 2
+    assert dump["entry"]["country"] == "FR"

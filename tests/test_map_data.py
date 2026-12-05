@@ -14,7 +14,6 @@ from deebot_client.events import (
 from deebot_client.events.map import Position
 from deebot_client.models import Room, State
 from deebot_client.rs.map import PositionType
-import pytest
 
 from custom_components.yeedi.map_data import YeediMapData, _close_outline, _parse_outline
 

@@ -34,7 +34,7 @@ import voluptuous as vol
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util import dt as dt_util, slugify
 
-from .commands import CleanJobEvent, as_sent
+from .commands import CleanJobEvent, as_sent, fallback_was_used
 from .const import DOMAIN, PROBLEM_CODES, RESUME_PAUSED_HOURS
 from .controller import YeediConfigEntry
 from .entity import YeediEntity
@@ -223,8 +223,11 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
         self._subscribe(self._capability.state.event, on_state)
 
         async def on_error(event: ErrorEvent) -> None:
-            self._error = event.description if event.code else None
-            if event.code:
+            # Recent robots also report what is not a problem through this event
+            # ("cleaning complete", "position updated"...): not an error, nor a refusal.
+            problem = PROBLEM_CODES.get(event.code, "other") if event.code else "none"
+            self._error = event.description if problem != "none" else None
+            if problem != "none":
                 self._start_seen = True
                 self._attr_activity = VacuumActivity.ERROR
                 asked, self._start_asked = self._start_asked, None
@@ -232,7 +235,7 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
                     # The robot refused to start: keep why, the error itself is gone
                     # within a second.
                     self._refused = {
-                        "problem": PROBLEM_CODES.get(event.code, "other"),
+                        "problem": problem,
                         "code": event.code,
                         "at": dt_util.utcnow().isoformat(),
                     }
@@ -382,7 +385,9 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
             command = other  # what made this robot start last time
         self._starting()
         response = await self._device.execute_command(command)
-        if response and _other_way(command) is not None:
+        # Nothing to check when the command did not reach the robot, nor when the robot
+        # said it does not know it: the other way has just been sent then.
+        if response and not fallback_was_used(response) and _other_way(command) is not None:
             self._start_watch = asyncio.get_running_loop().create_task(
                 self._retry_ignored_start(command)
             )
@@ -404,6 +409,12 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
         )
 
     async def _retry_ignored_start(self, command: Any) -> None:
+        try:
+            await self._check_ignored_start(command)
+        except Exception:  # noqa: BLE001 - a check, never in the way of the robot
+            _LOGGER.debug("Could not check that the robot started", exc_info=True)
+
+    async def _check_ignored_start(self, command: Any) -> None:
         await asyncio.sleep(_IGNORED_AFTER_S)
         if not self._start_ignored():
             return
@@ -412,10 +423,8 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
         await asyncio.sleep(_IGNORED_GRACE_S)
         if not self._start_ignored() or (other := _other_way(command)) is None:
             return
-        _LOGGER.warning(
-            'The robot answered "ok" to %s and did not start: sending %s instead.'
-            " Please report it with the model of the robot at"
-            " https://github.com/ciscouf-ops/ha-yeedi/issues",
+        _LOGGER.debug(
+            'The robot answered "ok" to %s and did not start: sending %s instead',
             command.NAME,
             other.NAME,
         )
@@ -424,6 +433,15 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
         await asyncio.sleep(_IGNORED_AFTER_S)
         if self._attr_activity is VacuumActivity.CLEANING:
             self._other_way = True  # until Home Assistant restarts
+            # Worth a line in the log only now: a robot that stays put both ways had its
+            # own reason (mop only without the mop plate...), not a wrong command.
+            _LOGGER.warning(
+                'The robot answered "ok" to %s without starting, and started with %s.'
+                " Please report it with the model of the robot at"
+                " https://github.com/ciscouf-ops/ha-yeedi/issues",
+                command.NAME,
+                other.NAME,
+            )
 
     async def async_will_remove_from_hass(self) -> None:
         """Stop following a start."""

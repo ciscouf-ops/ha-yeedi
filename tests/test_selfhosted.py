@@ -19,7 +19,6 @@ from custom_components.yeedi.const import (
     CONF_OVERRIDE_MQTT_URL,
     CONF_OVERRIDE_REST_URL,
     CONF_VERIFY_MQTT_CERTIFICATE,
-    DOMAIN,
 )
 from custom_components.yeedi.selfhosted import mqtt_kwargs, rest_url
 

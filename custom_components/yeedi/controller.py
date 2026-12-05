@@ -12,6 +12,7 @@ from collections.abc import Callable
 from dataclasses import asdict
 from functools import partial
 import logging
+from typing import Any
 
 from deebot_client.api_client import ApiClient
 from deebot_client.device import Device
@@ -72,6 +73,8 @@ class YeediController:
         self._devices: list[Device] = []
         self.map_data: dict[str, YeediMapData] = {}
         self.suction: dict[str, YeediSuction] = {}
+        # What the entities were built from (see ``_reload_key`` in ``__init__``).
+        self.reload_key: tuple[Any, ...] | None = None
         self._unsubscribe_device_events: list[Callable[[], None]] = []
         self._device_id = config[CONF_DEVICE_ID]
         self._self_hosted = rest_url(config) is not None

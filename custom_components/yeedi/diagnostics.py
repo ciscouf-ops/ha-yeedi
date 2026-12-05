@@ -12,6 +12,7 @@ from .const import (
     CONF_ACCOUNT_CREDENTIALS,
     CONF_OVERRIDE_MQTT_URL,
     CONF_OVERRIDE_REST_URL,
+    CONF_SINGLE_MAP,
 )
 from .controller import YeediConfigEntry
 from .robot_log import REDACT_KEYS
@@ -24,6 +25,7 @@ TO_REDACT = REDACT_KEYS | {
     CONF_ACCOUNT_CREDENTIALS,
     CONF_OVERRIDE_REST_URL,
     CONF_OVERRIDE_MQTT_URL,
+    CONF_SINGLE_MAP,  # robot identifiers
 }
 
 
@@ -106,6 +108,8 @@ async def async_get_config_entry_diagnostics(
             "mqtt": str(entry.data.get(CONF_OVERRIDE_MQTT_URL) or "").partition(":")[0]
             or None,
         },
+        # Robots found to keep a single map (their identifiers are removed above).
+        "single_map_robots": len(entry.data.get(CONF_SINGLE_MAP, [])),
         "robots": async_redact_data(
             [_device_dump(d, controller) for d in controller.devices], TO_REDACT
         ),
