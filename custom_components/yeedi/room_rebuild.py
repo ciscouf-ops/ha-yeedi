@@ -17,8 +17,12 @@ Pure functions, no Home Assistant: run in an executor.
 
 from __future__ import annotations
 
+import base64
 from collections import deque
+from itertools import groupby
 import math
+from typing import Any
+import zlib
 
 from deebot_client.rs.util import decompress_base64_data
 
@@ -61,6 +65,48 @@ def build_grid(pieces: dict[int, bytes]) -> bytearray:
                 gy = piece_y + _PIECE - 1 - j % _PIECE
                 grid[gy * _SIZE + gx] = value
     return grid
+
+
+# What the card draws of the map image: 0 nothing, 1 floor, 2 wall, 3 carpet.
+_PLAN_CLASS = bytes(
+    2 if v == 2 else 3 if v == 3 else 1 if (v in (1, 5) or v >= _ROOM_VALUES) else 0
+    for v in range(256)
+)
+
+
+def floor_plan(pieces: dict[int, bytes]) -> dict[str, Any] | None:
+    """Floor and walls of the map image, for the background of the card; None if empty.
+
+    Cropped to what the robot has mapped. ``x``, ``y``: top-left corner in robot
+    millimetres, ``w`` x ``h`` pixels of ``px`` mm, row by row from the top. ``rle``:
+    base64 of (value, run length) byte pairs, values 0 nothing, 1 floor, 2 wall,
+    3 carpet. ``key`` changes with the picture.
+    """
+    grid = build_grid(pieces).translate(_PLAN_CLASS)
+    rows = [grid[gy * _SIZE : (gy + 1) * _SIZE] for gy in range(_SIZE)]
+    used = [gy for gy, row in enumerate(rows) if row.strip(b"\0")]
+    if not used:
+        return None
+    top, bottom = used[0], used[-1]
+    left = min(_SIZE - len(rows[gy].lstrip(b"\0")) for gy in used)
+    right = max(len(rows[gy].rstrip(b"\0")) for gy in used)  # one past the last pixel
+    cropped = b"".join(rows[gy][left:right] for gy in range(top, bottom + 1))
+    runs = bytearray()
+    for value, group in groupby(cropped):
+        length = sum(1 for _ in group)
+        while length > 0:
+            runs += bytes((value, min(length, 255)))
+            length -= 255
+    x, y = _to_mm(left, top)
+    return {
+        "x": x,
+        "y": y,
+        "w": right - left,
+        "h": bottom - top + 1,
+        "px": _PX_MM,
+        "rle": base64.b64encode(bytes(runs)).decode(),
+        "key": f"{zlib.crc32(cropped):08x}-{left}-{top}-{right - left}",
+    }
 
 
 def _is_floor(value: int) -> bool:

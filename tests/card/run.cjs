@@ -242,6 +242,24 @@ function eq(a, b, what) { if (norm(a) !== norm(b)) throw new Error(`${what}: ${n
     await page.close();
   });
 
+  await test('floor and walls of the robot map behind the rooms', async () => {
+    const none = await open(browser, 'vac_max');
+    eq(await root(none.page, 'svg.plan image.floor'), 0, 'no picture, no background');
+    await none.page.close();
+    const { page, errors } = await open(browser, 'vac_max_floor');
+    eq(await root(page, 'svg.plan image.floor'), 1, 'picture drawn');
+    const got = await page.evaluate(() => {
+      const im = document.querySelector('yeedi-map-card').shadowRoot.querySelector('image.floor');
+      return { size: [im.getAttribute('width'), im.getAttribute('height')], png: im.getAttribute('href').startsWith('data:image/png'), first: [...im.parentNode.children].indexOf(im) };
+    });
+    eq(got, { size: ['100', '100'], png: true, first: 0 }, 'two pixels of 5 cm, under the rooms');
+    eq(errors, [], 'no page error');
+    await page.close();
+    const hidden = await open(browser, 'vac_max_floor', { show: { floor: false } });
+    eq(await root(hidden.page, 'svg.plan image.floor'), 0, 'hidden with show.floor');
+    await hidden.page.close();
+  });
+
   await test('editor writes only the changed parts', async () => {
     const { page } = await open(browser, 'vac_max');
     const got = await page.evaluate(() => {

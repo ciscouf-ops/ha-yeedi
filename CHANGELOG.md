@@ -18,6 +18,9 @@
 - **A local server that lists no robot stops the setup**, with what to check: a robot shows up there only once it has connected to the server (not when signing in again). Later on, the same shows in Settings > Repairs.
 - **An MQTT address without `mqtt://` or `mqtts://` says it is not valid** (it was an unexpected error), and `mqtt://` (Bumper's port 1883, no TLS) works with the certificate check off.
 
+### Walls and floor on the map card
+- **The card draws the walls and the floor of the robot's map behind the rooms**, as the yeedi app does: walls, doorways, carpets and what the robot mapped outside the rooms. It is the robot's own map image (one pixel per 5 cm), the one already used to rebuild the rooms cut short. Nothing more is asked of a robot nobody looks at: the image is fetched when a card shows the map (at most every 30 minutes) and when a cleaning ends, only the pieces that changed; it is kept across restarts. `show: {floor: false}` (or the card editor) hides it. Only tested with a made-up flat so far: feedback on real robots is welcome.
+
 ### Room names and zone estimate
 - **The Home Assistant area of a room is its name everywhere.** Rooms associated with an area (vacuum entity settings → *Clean rooms*) already showed that name on the card; the *current room* sensor, the rooms of the *last cleaning* sensor and of the *cleaning ended* event, and `yeedi.clean_rooms` by name now use it too (they used the robot's generic name, "Living Room"). The robot's name still works in `yeedi.clean_rooms`.
 - **A zone cleaning has a remaining time**, from the area of the zone the robot reports and the rate learned from the rooms (for one pass).

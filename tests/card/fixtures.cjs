@@ -26,6 +26,14 @@ module.exports = {
     }),
     data: map(),
   },
+  // The same robot with the floor and walls of its map (a 2 x 2 picture: floor,
+  // wall / carpet, nothing), as the websocket command sends them once.
+  vac_max_floor: {
+    entities: base('docked', {
+      'select.robot_water': { key: 'water_amount', state: 'low', attributes: { options: ['low', 'medium', 'high', 'ultrahigh'] } },
+    }),
+    data: map({ image_key: 'k1', image: { x: 0, y: 4000, w: 2, h: 2, px: 50, rle: Buffer.from([1, 1, 2, 1, 3, 1, 0, 1]).toString('base64'), key: 'k1' } }),
+  },
   vac_station: {
     entities: base('cleaning', {
       'button.robot_empty': { key: 'station_empty_dustbin', state: 'unknown' },

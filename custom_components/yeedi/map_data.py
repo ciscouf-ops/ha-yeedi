@@ -48,7 +48,7 @@ from homeassistant.helpers.storage import Store
 
 from .commands import CleanJobEvent, _cut_short, _room_outlines
 from .const import DOMAIN
-from .room_rebuild import NOT_IN_USE_CRC32, piece_pixels, rebuild_rooms
+from .room_rebuild import NOT_IN_USE_CRC32, floor_plan, piece_pixels, rebuild_rooms
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -63,6 +63,7 @@ _STORAGE_VERSION = 1
 # Rooms cut short that a right angle cannot close are rebuilt from the map image (#5).
 _PIXELS_EVERY = 900.0  # seconds between two requests of the map image
 _PIXELS_TRIES = 3  # requests per start of Home Assistant, at most (robots may not answer)
+_IMAGE_EVERY = 1800.0  # seconds between two requests of the map image for the card
 _REBUILD_DELAY = 3.0  # seconds after the last piece of the image, before rebuilding
 # Progress and estimated end of a cleaning (see ``estimate``).
 _MAX_POSITION_GAP = 20.0  # seconds: a longer silence is not counted as time in a room
@@ -253,6 +254,14 @@ class YeediMapData:
         self._rebuild_tried: tuple[frozenset, frozenset] | None = None
         self._rebuild_handle: asyncio.TimerHandle | None = None
         self._rebuild_task: asyncio.Task | None = None
+        # Floor and walls of the map image, drawn by the card behind the rooms. Only
+        # fetched once a card has asked for the map (``want_image``).
+        self._plan_image: dict[str, Any] | None = None
+        self._image_wanted = False
+        self._image_asked: float | None = None
+        self._plan_built: frozenset | None = None
+        self._plan_handle: asyncio.TimerHandle | None = None
+        self._plan_task: asyncio.Task | None = None
         # The job the robot reports (rooms, zones), shown by the card; None without one.
         self._job: CleanJobEvent | None = None
         self._room_id: int | None = None
@@ -342,6 +351,9 @@ class YeediMapData:
                 int(i) for i in saved.get("full_order") or [] if str(i).lstrip("-").isdigit()
             ]
             self._history = [h for h in saved.get("history") or [] if isinstance(h, dict)][-_HISTORY_SIZE:]
+            image = saved.get("image")
+            if isinstance(image, dict) and isinstance(image.get("rle"), str):
+                self._plan_image = image
         events = self._device.events
         self._unsubscribers += [
             events.subscribe(StateEvent, self._on_state),
@@ -373,6 +385,10 @@ class YeediMapData:
             self._rebuild_handle.cancel()
         if self._rebuild_task is not None:
             self._rebuild_task.cancel()
+        if self._plan_handle is not None:
+            self._plan_handle.cancel()
+        if self._plan_task is not None:
+            self._plan_task.cancel()
         for task in list(self._fetching.values()):
             task.cancel()
         if self._save_handle is not None:
@@ -506,13 +522,89 @@ class YeediMapData:
         self._pixels_tries += 1
         self._asked.clear()  # pieces the robot did not send are asked for again
         _LOGGER.debug("Room outline cut short: asking for the map image")
+        self._follow_pixels()
+        self._device.events.request_refresh(MajorMapEvent)
+
+    def _follow_pixels(self) -> None:
+        """Follow the map image events (following them asks the robot for the image)."""
         events = self._device.events
         if not self._pixels_unsubscribers:
             self._pixels_unsubscribers = [
                 events.subscribe(MajorMapEvent, self._on_major_map),
                 events.subscribe(MinorMapEvent, self._on_minor_map),
             ]
-        events.request_refresh(MajorMapEvent)
+
+    # ------------------------------------------- floor and walls behind the rooms
+
+    @property
+    def image(self) -> dict[str, Any] | None:
+        """Floor and walls of the map image for the card (see ``floor_plan``)."""
+        plan = self._plan_image
+        if plan is None:
+            return None
+        # Not the picture of another floor (robots that keep one map per floor).
+        if plan.get("map_id") and self._map_id and plan["map_id"] != self._map_id:
+            return None
+        return plan
+
+    def want_image(self) -> None:
+        """A card shows the map: get the image of the floor and walls, now and then.
+
+        Nothing is asked of the robot as long as no card shows its map. The image is
+        asked for when a card opens (at most every 30 minutes) and when a cleaning
+        ends; only the pieces that changed are fetched.
+        """
+        self._image_wanted = True
+        self._ask_image()
+
+    def _ask_image(self) -> None:
+        map_caps = self._device.capabilities.map
+        if map_caps is None or map_caps.major is None or map_caps.minor is None:
+            return
+        now = time.monotonic()
+        if self._image_asked is not None and now - self._image_asked < _IMAGE_EVERY:
+            return
+        self._image_asked = now
+        self._asked.clear()  # pieces the robot did not send are asked for again
+        self._follow_pixels()
+        self._device.events.request_refresh(MajorMapEvent)
+        if self._image:
+            self._schedule_plan()  # the image did not change: the one already known
+
+    def _schedule_plan(self) -> None:
+        if self._plan_handle is not None:
+            self._plan_handle.cancel()
+        self._plan_handle = self._hass.loop.call_later(_REBUILD_DELAY, self._start_plan)
+
+    @callback
+    def _start_plan(self) -> None:
+        self._plan_handle = None
+        if self._plan_task is not None and not self._plan_task.done():
+            self._schedule_plan()
+            return
+        self._plan_task = self._hass.async_create_background_task(
+            self._build_plan(), name="yeedi_map_plan"
+        )
+
+    async def _build_plan(self) -> None:
+        """Turn the map image into the floor and walls the card draws."""
+        if not self._image or any(index not in self._pieces for index in self._image):
+            return  # never from a part of the image
+        built = frozenset(self._piece_crc.items())
+        if built == self._plan_built:
+            return
+        try:
+            plan = await self._hass.async_add_executor_job(floor_plan, dict(self._pieces))
+        except Exception:  # noqa: BLE001 - never break the map for this
+            _LOGGER.debug("Could not read the floor of the map image", exc_info=True)
+            return
+        self._plan_built = built
+        if plan is not None:
+            plan["map_id"] = self._image_map_id
+        if (plan or {}).get("key") != (self._plan_image or {}).get("key"):
+            self._plan_image = plan
+            self._schedule_save()
+            self._schedule_notify()
 
     async def _on_major_map(self, event: MajorMapEvent) -> None:
         """The pieces the map image is made of now: fetch the missing ones, if needed."""
@@ -525,8 +617,13 @@ class YeediMapData:
         for index in set(self._pieces) - set(self._image):
             self._pieces.pop(index, None)
             self._piece_crc.pop(index, None)
-        if self._cut_rooms() and not self._fetch_missing():
-            self._schedule_rebuild()
+        if not self._cut_rooms() and not self._image_wanted:
+            return
+        if not self._fetch_missing():
+            if self._cut_rooms():
+                self._schedule_rebuild()
+            if self._image_wanted:
+                self._schedule_plan()
 
     def _fetch_missing(self) -> bool:
         """Ask for the pieces of the image that changed, each once; True if some are not in.
@@ -566,6 +663,8 @@ class YeediMapData:
         self._piece_crc[event.index] = zlib.crc32(pixels)
         if self._cut_rooms():
             self._schedule_rebuild()
+        if self._image_wanted:
+            self._schedule_plan()
 
     def _schedule_rebuild(self) -> None:
         if self._rebuild_handle is not None:
@@ -653,6 +752,9 @@ class YeediMapData:
             self._learn()
         if event.state in (State.DOCKED, State.IDLE) and previous in _MOVING + (State.PAUSED,):
             self._record(event.state)
+            if self._image_wanted:
+                self._image_asked = None  # the robot may have mapped more: ask again
+                self._ask_image()
         self._schedule_notify()
 
     async def _on_job(self, event: CleanJobEvent) -> None:
@@ -920,6 +1022,7 @@ class YeediMapData:
             "walls": [{"id": i, "points": p} for i, p in self._walls.items()],
             "no_mop": [{"id": i, "points": p} for i, p in self._no_mop.items()],
             "durations": {str(i): m for i, m in self._durations.items()},
+            "image": self._plan_image,
             "full_order": list(self._full_order),
             "history": self._history,
         }
@@ -1002,5 +1105,7 @@ class YeediMapData:
                 "paused": self._job.motion == "pause",
             },
             "history": self.history[:5],
+            # The picture itself goes to the card apart, only when it changed.
+            "image_key": (self.image or {}).get("key"),
             "updated": self._updated,
         }

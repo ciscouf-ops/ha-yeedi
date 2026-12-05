@@ -70,9 +70,15 @@ def ws_subscribe_map(
 
     entity_id = msg["entity_id"]
 
+    sent: dict[str, Any] = {"image_key": None}
+
     @callback
     def send() -> None:
         data = map_data.as_dict()
+        # Floor and walls of the robot's map: a larger picture, sent when it changed.
+        if data["image_key"] != sent["image_key"]:
+            sent["image_key"] = data["image_key"]
+            data["image"] = map_data.image
         area_names = _area_names(hass, entity_id)
         for room in data["rooms"]:
             room["area_name"] = area_names.get(str(room["id"]))
@@ -96,3 +102,4 @@ def ws_subscribe_map(
     connection.subscriptions[msg["id"]] = unsubscribe
     connection.send_result(msg["id"])
     send()
+    map_data.want_image()

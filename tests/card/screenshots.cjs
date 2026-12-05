@@ -61,9 +61,13 @@ const ENTITIES = {
 };
 const LABELS = { normal: 'Standard', max: 'Max', max_plus: 'Max+', low: 'Low', medium: 'Medium', high: 'High', ultrahigh: 'Ultra high' };
 
+// Floor, walls and a carpet of the fictional flat, as the integration sends them
+// (floor_plan of room_rebuild.py; made once with a script, like the rooms above).
+const FLOOR = require('./floor.json');
+
 const map = (extra) => ({
   map_id: '1', rooms: ROOMS, dock: DOCK, robot: { ...DOCK }, no_mop: [], walls: [], trace: [],
-  state: 'docked', history: [], ...extra,
+  state: 'docked', history: [], image: FLOOR, image_key: FLOOR.key, ...extra,
 });
 
 const SCENES = {

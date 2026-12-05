@@ -334,3 +334,87 @@ async def test_piece_newer_than_the_image_is_used(hass) -> None:
     lounge = {r["id"]: r for r in data.as_dict()["rooms"]}[3]
     assert sorted(map(tuple, lounge["outline"])) == sorted(map(tuple, LOUNGE))
     data.stop()
+
+
+def test_floor_plan_of_the_map_image() -> None:
+    """Floor and walls, cropped, as (value, run) pairs from the top-left corner."""
+    import base64
+
+    from custom_components.yeedi.room_rebuild import floor_plan
+
+    assert floor_plan({}) is None
+    grid = _grid([KITCHEN], [1])
+    plan = floor_plan(_pieces(grid))
+    xs, ys = [p[0] for p in KITCHEN], [p[1] for p in KITCHEN]
+    # The helper draws 5 cm of wall around the floor: one pixel more on each side.
+    assert (plan["x"], plan["y"]) == (min(xs) - 50, max(ys) + 50)  # top-left, robot mm
+    assert plan["px"] == 50
+    assert plan["w"] == (max(xs) - min(xs)) / 50 + 2 and plan["h"] == (max(ys) - min(ys)) / 50 + 2
+
+    def counts(p):
+        runs = base64.b64decode(p["rle"])
+        assert sum(runs[1::2]) == p["w"] * p["h"] and max(runs[1::2]) <= 255
+        out = {}
+        for value, length in zip(runs[0::2], runs[1::2], strict=True):
+            out[value] = out.get(value, 0) + length
+        return out
+
+    floor = int((max(xs) - min(xs)) / 50 * (max(ys) - min(ys)) / 50)
+    assert counts(plan) == {0: 4, 1: floor, 2: plan["w"] * plan["h"] - floor - 4}
+    # A carpet keeps its own value; what was not scanned (4) is nothing.
+    grid2 = bytearray(grid)
+    first = next(i for i, v in enumerate(grid2) if v == 1)
+    grid2[first], grid2[first + 1] = 3, 4
+    plan2 = floor_plan(_pieces(grid2))
+    assert counts(plan2)[3] == 1 and counts(plan2)[1] == floor - 2 and counts(plan2)[0] == 5
+    assert plan2["key"] != plan["key"]
+
+async def test_map_image_for_the_card(hass) -> None:
+    """The image is fetched once a card asks for the map, then sent when it changes."""
+    import zlib
+    from unittest.mock import MagicMock
+
+    from deebot_client.events import MajorMapEvent, MinorMapEvent, RoomsEvent
+    from deebot_client.models import Room
+
+    from custom_components.yeedi.map_data import YeediMapData
+    from custom_components.yeedi.room_rebuild import NOT_IN_USE_CRC32
+
+    from .conftest import FakeDevice
+
+    caps = MagicMock()
+    caps.map.minor.execute = lambda index, map_id: ("minor", index, map_id)
+    device = FakeDevice(capabilities=caps)
+    data = YeediMapData(hass, device)
+    await data.async_start()
+    text = lambda points: ";".join(f"{x:.0f},{y:.0f}" for x, y in points)  # noqa: E731
+    await device.events.emit(RoomsEvent("1", [Room("Kitchen", 1, text(KITCHEN))]))
+    # Rooms all whole and no card: the robot is not asked for its map image.
+    assert MajorMapEvent not in device.events.refreshed
+    assert data.as_dict()["image_key"] is None and data.image is None
+
+    data.want_image()
+    assert device.events.refreshed.count(MajorMapEvent) == 1
+    data.want_image()  # another card, a moment later: not asked again
+    assert device.events.refreshed.count(MajorMapEvent) == 1
+    pieces = _pieces(_grid([KITCHEN, BATH], [1, 1]))
+    values = [zlib.crc32(pieces[i]) if i in pieces else NOT_IN_USE_CRC32 for i in range(64)]
+    await device.events.emit(MajorMapEvent("1", values, requested=True))
+    await hass.async_block_till_done()
+    assert sorted(c[1] for c in device.commands) == sorted(pieces)
+    for index, pixels in list(pieces.items())[:-1]:
+        await device.events.emit(MinorMapEvent(index, _robot_piece(pixels)))
+    await data._build_plan()
+    assert data.image is None  # never from a part of the image
+    last = list(pieces.items())[-1]
+    await device.events.emit(MinorMapEvent(last[0], _robot_piece(last[1])))
+    await data._build_plan()
+    image = data.image
+    assert image is not None and image["map_id"] == "1" and image["w"] > 0
+    assert data.as_dict()["image_key"] == image["key"]
+    assert "image" not in data.as_dict()  # sent apart by the websocket command
+    assert data._to_save()["image"] == image
+    # Another floor in use: its picture is not this one.
+    data._map_id = "2"
+    assert data.image is None and data.as_dict()["image_key"] is None
+    data.stop()
