@@ -205,11 +205,13 @@ async def test_map_follows_the_job_the_robot_reports(hass, device) -> None:
     await device.events.emit(RoomsEvent("m1", [Room("A", 1, "0,0;1000,0;1000,1000;0,1000"), Room("B", 2, "")]))
     data.set_plan([1])  # what Home Assistant asked for
     await device.events.emit(CleanJobEvent(active=True, kind="spotArea", motion="working", rooms=(2, 1)))
-    assert data.as_dict()["job"] == {"kind": "spotArea", "rooms": [2, 1], "zones": [], "paused": False}
+    assert data.as_dict()["job"] == {"kind": "spotArea", "rooms": [2, 1], "zones": [], "paused": False, "paused_since": None}
     assert data._plan == [2, 1]  # what the robot really does
     await device.events.emit(CleanJobEvent(active=True, kind="customArea", motion="pause", zones=((0.0, 0.0, 500.0, 500.0),)))
     assert data.as_dict()["job"]["zones"] == [[0.0, 0.0, 500.0, 500.0]]
     assert data.as_dict()["job"]["paused"] is True
+    since = data.as_dict()["job"]["paused_since"]
+    assert since is not None and data._to_save()["job_paused_at"] == since
     assert data._plan == []
     await device.events.emit(CleanJobEvent(active=False))
     assert data.as_dict()["job"] is None
@@ -264,3 +266,45 @@ async def test_start_resumes_a_job_paused_on_the_dock(sent) -> None:
     await vac.async_start()
     await device.commands[-1].execute(None, {"class": "aaxesz"}, device.events)
     assert sent[-1][1] == {"act": "start", "content": {"type": "auto"}}
+
+
+async def test_start_after_a_long_pause_on_the_dock_is_a_new_cleaning(sent) -> None:
+    """Paused on the dock for more than 6 hours: the old job is stopped, then a start."""
+    import time
+    from types import SimpleNamespace
+
+    caps = MagicMock()
+    caps.device_type = DeviceType.VACUUM
+    caps.fan_speed = None
+    caps.water = None
+    caps.clean.action.command = lambda action: SimpleNamespace(action=action)
+    device = FakeDevice(capabilities=caps)
+    device.events.last[StateEvent] = StateEvent(State.DOCKED)
+    map_data = MagicMock()
+    vac = YeediVacuum(device, YeediSuction(device), map_data)
+    vac.hass = MagicMock()
+    vac.async_write_ha_state = lambda: None
+    vac._attr_activity = vacuum_module.VacuumActivity.DOCKED
+    vac._job = CleanJobEvent(active=True, kind="spotArea", motion="pause", rooms=(1, 2))
+
+    async def execute(command) -> None:
+        device.commands.append(command)
+        if command.action is CleanAction.STOP:
+            vac._job = CleanJobEvent(active=False)  # the robot drops its job
+
+    device.execute_command = execute
+    map_data.job_paused_since = time.time() - 7 * 3600
+    await vac.async_start()
+    assert [c.action for c in device.commands] == [CleanAction.STOP, CleanAction.START]
+    map_data.set_plan.assert_called_with(None)
+    # Paused an hour ago: carried on, as before.
+    device.commands.clear()
+    vac._job = CleanJobEvent(active=True, kind="spotArea", motion="pause", rooms=(1, 2))
+    map_data.job_paused_since = time.time() - 3600
+    await vac.async_start()
+    assert [c.action for c in device.commands] == [CleanAction.RESUME]
+    # Since when is not known (no map data): carried on too.
+    device.commands.clear()
+    map_data.job_paused_since = None
+    await vac.async_start()
+    assert [c.action for c in device.commands] == [CleanAction.RESUME]

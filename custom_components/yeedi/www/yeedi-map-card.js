@@ -386,8 +386,15 @@ class YeediMapCard extends HTMLElement {
   }
 
   // Docked or idle, with a job the robot reports paused (sent back in the middle of it).
+  // Not a job paused more than 6 hours ago: "Start" is then a new cleaning of the whole
+  // home (RESUME_PAUSED_HOURS of the integration), and the card shows it that way.
   _dockedPaused(st) {
-    return !!(st && ['docked', 'idle'].includes(st.state) && this._data && this._data.job && this._data.job.paused);
+    const j = this._data && this._data.job;
+    return !!(st && ['docked', 'idle'].includes(st.state) && j && j.paused && !this._oldPause(j));
+  }
+
+  _oldPause(j) {
+    return !!(j && j.paused_since && Date.now() / 1000 - j.paused_since > 6 * 3600);
   }
 
   // The job the robot itself reports (rooms or zone), wherever it was started and also
@@ -396,7 +403,7 @@ class YeediMapCard extends HTMLElement {
     const j = this._data && this._data.job;
     const st = this._hass?.states?.[this._config.entity]?.state;
     // A paused job stays on the map, also on the dock; a running one only while it runs.
-    const live = j && (j.paused || ['cleaning', 'paused', 'returning'].includes(st));
+    const live = j && ((j.paused && !(['docked', 'idle'].includes(st) && this._oldPause(j))) || ['cleaning', 'paused', 'returning'].includes(st));
     if (live && ((j.rooms && j.rooms.length) || (j.zones && j.zones.length))) {
       const z = j.zones && j.zones[0];
       return { rooms: j.rooms || [], zone: z ? { x1: z[0], y1: z[1], x2: z[2], y2: z[3] } : null };

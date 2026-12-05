@@ -264,6 +264,8 @@ class YeediMapData:
         self._plan_task: asyncio.Task | None = None
         # The job the robot reports (rooms, zones), shown by the card; None without one.
         self._job: CleanJobEvent | None = None
+        # Since when the robot's job is paused (kept across restarts); None otherwise.
+        self._job_paused_at: float | None = None
         self._room_id: int | None = None
         self._room_time: dict[int, float] = {}
         self._room_order: list[int] = []
@@ -351,6 +353,8 @@ class YeediMapData:
                 int(i) for i in saved.get("full_order") or [] if str(i).lstrip("-").isdigit()
             ]
             self._history = [h for h in saved.get("history") or [] if isinstance(h, dict)][-_HISTORY_SIZE:]
+            paused_at = saved.get("job_paused_at")
+            self._job_paused_at = float(paused_at) if isinstance(paused_at, (int, float)) else None
             image = saved.get("image")
             if isinstance(image, dict) and isinstance(image.get("rle"), str):
                 self._plan_image = image
@@ -771,9 +775,23 @@ class YeediMapData:
                 self._plan = []
             elif job.kind == "auto":
                 self._plan = None
+        paused = job is not None and job.motion == "pause"
+        if paused and self._job_paused_at is None:
+            self._job_paused_at = time.time()
+            self._schedule_save()
+        elif not paused and self._job_paused_at is not None:
+            self._job_paused_at = None
+            self._schedule_save()
         if job != self._job:
             self._job = job
             self._schedule_notify()
+
+    @property
+    def job_paused_since(self) -> float | None:
+        """When the job the robot reports was paused (timestamp); None if it is not."""
+        if self._job is None or self._job.motion != "pause":
+            return None
+        return self._job_paused_at
 
     async def _on_stats(self, event: StatsEvent) -> None:
         if self._state in _MOVING + (State.PAUSED,) and event.area:
@@ -1023,6 +1041,7 @@ class YeediMapData:
             "no_mop": [{"id": i, "points": p} for i, p in self._no_mop.items()],
             "durations": {str(i): m for i, m in self._durations.items()},
             "image": self._plan_image,
+            "job_paused_at": self._job_paused_at,
             "full_order": list(self._full_order),
             "history": self._history,
         }
@@ -1103,6 +1122,7 @@ class YeediMapData:
                 "rooms": list(self._job.rooms),
                 "zones": [list(z) for z in self._job.zones],
                 "paused": self._job.motion == "pause",
+                "paused_since": self.job_paused_since,
             },
             "history": self.history[:5],
             # The picture itself goes to the card apart, only when it changed.

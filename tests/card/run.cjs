@@ -234,6 +234,18 @@ function eq(a, b, what) { if (norm(a) !== norm(b)) throw new Error(`${what}: ${n
     await page.close();
   });
 
+  await test('docked with a job paused long ago: a new cleaning, not a resume', async () => {
+    const old = (await open(browser, 'vac2_docked_old_pause')).page;
+    eq(await root(old, '[data-act="resume"]'), 0, 'no resume after 6 hours');
+    eq(await root(old, 'path.selring'), 0, 'the old job is not on the map');
+    const head = await old.evaluate(() => document.querySelector('yeedi-map-card').shadowRoot.querySelector('ha-card').textContent);
+    eq(/paused/.test(head), false, 'state text: docked');
+    await old.close();
+    const recent = (await open(browser, 'vac2_docked_recent_pause')).page;
+    eq(await root(recent, '.split [data-act="resume"]'), 1, 'resume within 6 hours');
+    await recent.close();
+  });
+
   await test('show: parts can be hidden', async () => {
     const { page } = await open(browser, 'vac_max', { show: { map: false, name: false, suction: false } });
     eq(await root(page, 'svg.plan'), 0, 'no map');

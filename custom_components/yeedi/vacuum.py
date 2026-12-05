@@ -35,7 +35,7 @@ from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util import slugify
 
 from .commands import CleanJobEvent, as_sent
-from .const import DOMAIN
+from .const import DOMAIN, RESUME_PAUSED_HOURS
 from .controller import YeediConfigEntry
 from .entity import YeediEntity
 from .map_data import YeediMapData, area_names
@@ -254,10 +254,15 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
         """Start (or resume) cleaning.
 
         A job the robot keeps paused while it reports being docked (sent back in the
-        middle of it) is resumed as well.
+        middle of it) is resumed as well, for a few hours: a robot keeps such a job for
+        days, and a start the next day is meant as a new cleaning of the whole home,
+        not the end of an old one.
         """
         if self._attr_activity is VacuumActivity.PAUSED:
             await self._clean_command(CleanAction.RESUME)
+        elif self._job_paused() and self._paused_job_is_old():
+            self._plan(None)
+            await self._start_job(self._capability.clean.action.command(CleanAction.START))
         elif self._job_paused():
             await self._device.execute_command(
                 as_sent(self._capability.clean.action.command(CleanAction.RESUME))
@@ -279,6 +284,11 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
         return (
             self._job is not None and self._job.active and self._job.motion == "pause"
         )
+
+    def _paused_job_is_old(self) -> bool:
+        """Was the job paused too long ago to carry on with it (when that is known)?"""
+        since = self._map_data.job_paused_since if self._map_data is not None else None
+        return since is not None and time.time() - since > RESUME_PAUSED_HOURS * 3600
 
     def _has_job(self) -> bool:
         """Does the robot have a job: cleaning, paused, going back, or paused on its dock?"""

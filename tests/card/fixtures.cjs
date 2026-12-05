@@ -83,6 +83,16 @@ module.exports = {
     entities: base('docked', {}),
     data: map({ state: 'docked', job: { kind: 'spotArea', rooms: [1, 3], zones: [], paused: true } }),
   },
+  // The same, paused 7 hours ago: "Start" is a new cleaning, the old job is not shown.
+  vac2_docked_old_pause: {
+    entities: base('docked', {}),
+    data: map({ state: 'docked', job: { kind: 'spotArea', rooms: [1, 3], zones: [], paused: true, paused_since: Date.now() / 1000 - 7 * 3600 } }),
+  },
+  // Paused an hour ago: still resumed.
+  vac2_docked_recent_pause: {
+    entities: base('docked', {}),
+    data: map({ state: 'docked', job: { kind: 'spotArea', rooms: [1, 3], zones: [], paused: true, paused_since: Date.now() / 1000 - 3600 } }),
+  },
   hybrid: {
     entities: base('docked', {}),
     data: map({ rooms: ROOMS.map((r) => ({ ...r, outline: [] })) }),

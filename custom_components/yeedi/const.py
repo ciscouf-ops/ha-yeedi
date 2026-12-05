@@ -24,6 +24,10 @@ SUPPORTED_LIFESPANS = (
 # A consumable at this percentage or less gets a notice in Settings > Repairs.
 CONSUMABLE_LOW_PERCENT = 5
 
+# A job the robot keeps paused on its dock is carried on by "Start" for this long;
+# after that, "Start" is a new full cleaning (the old job is stopped first).
+RESUME_PAUSED_HOURS = 6
+
 # Options
 CONF_STATION = "station"  # the robot has an auto-empty station (optional on some models)
 # Robot error codes (deebot-client ERROR_CODES) grouped into what the user has to do.
