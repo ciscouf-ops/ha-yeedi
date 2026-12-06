@@ -98,6 +98,7 @@ function eq(a, b, what) { if (norm(a) !== norm(b)) throw new Error(`${what}: ${n
     await page.evaluate(() => document.querySelector('yeedi-map-card').shadowRoot.querySelector('[data-act="clean"]').click());
     await page.waitForTimeout(30);
     eq(await root(page, '.btn.main.pending[disabled]'), 1, 'grey at once');
+    eq(await page.evaluate(() => document.querySelector('yeedi-map-card').shadowRoot.querySelector('.btn.main.pending').textContent.trim()), 'Starting…', 'says it is starting');
     await setState('idle'); // leaving the dock: not there yet
     await page.waitForTimeout(30);
     eq(await root(page, '.btn.main.pending'), 1, 'still grey when idle');
@@ -311,6 +312,23 @@ function eq(a, b, what) { if (norm(a) !== norm(b)) throw new Error(`${what}: ${n
     for (let i = 1; i <= 4; i++) { await move(1500 + i * 200); await page.waitForTimeout(1000); }
     const dur = await page.evaluate(() => parseFloat(document.querySelector('yeedi-map-card').shadowRoot.querySelector('.robotg').style.transitionDuration));
     if (!(dur > 0.8 && dur < 2)) throw new Error(`glide of ${dur}s for a position every second`);
+    // The line that shows where the robot points turns there, by the shortest way.
+    const tip = () => page.evaluate(() => {
+      const l = document.querySelector('yeedi-map-card').shadowRoot.querySelector('.heading');
+      const m = new DOMMatrix(getComputedStyle(l).transform);
+      return Math.round(Math.atan2(m.b, m.a) * 180 / Math.PI);
+    });
+    const point = (a) => page.evaluate((angle) => {
+      window.FIXTURE.data = { ...window.FIXTURE.data, robot: { ...window.FIXTURE.data.robot, a: angle } };
+      window.push({ ...window.FIXTURE.data, robot: { ...window.FIXTURE.data.robot, x: window.FIXTURE.data.robot.x + 2300 } });
+    }, a);
+    await point(170); await page.waitForTimeout(2500);
+    eq(await tip(), -170, 'points where the robot does');
+    await point(-170); await page.waitForTimeout(350);
+    const mid = await tip(); // through 180, not back through 0
+    if (!(mid < -170 || mid > 170)) throw new Error(`turned the long way: ${mid}`);
+    await page.waitForTimeout(2500);
+    eq(await tip(), 170, 'arrived');
     eq(errors, [], 'errors');
     await page.close();
   });

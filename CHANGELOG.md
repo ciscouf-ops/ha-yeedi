@@ -32,6 +32,8 @@
 
 ### Map card
 - **The robot no longer moves in jerks on the map.** Each time one of its sensors changed (cleaned area, time, battery: every 15 seconds or so while it cleans) the card was drawn again and the robot jumped ahead to its last position, up to a metre from where it was gliding. It now carries on from where it is on screen. The glide also follows the pace of the positions (some robots report theirs every second, others are asked every three seconds) instead of a fixed 2.5 seconds.
+- **The line that shows where the robot points turns smoothly too**, by the shortest way, at the pace of the glide.
+- **The grey button reads "Starting…"** once a cleaning is asked, until the robot gets going. It read "Clean everything" whatever had been asked (rooms, a zone).
 
 ### Self-hosted server (Bumper, experimental)
 - **The integration can use a local [Bumper](https://github.com/MVladislav/bumper) server instead of the yeedi cloud** (#10, thanks @letigre2389). The setup now starts with a choice: *yeedi cloud* or *Local server (Bumper, experimental)*; only the second asks for the REST and MQTT addresses, with the same option names as Home Assistant's Ecovacs integration. Only tested with a yeedi vac max (`04z443`). Nothing in the integration depends on the model: Bumper knows every yeedi class, and what differs from one robot to another (DNS, certificates, MQTT port) is set up in Bumper, see the README.
