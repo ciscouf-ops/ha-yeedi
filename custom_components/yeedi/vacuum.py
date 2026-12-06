@@ -84,6 +84,14 @@ def _other_way(command: Any) -> Any:
         return None
 
 
+def _passes(params: dict[str, Any]) -> int:
+    """Passes asked through ``vacuum.send_command``: 1 or 2, as the actions accept."""
+    try:
+        return min(2, max(1, int(params.get("cleanings", 1))))
+    except (TypeError, ValueError):
+        return 1
+
+
 def _min_side(a: float, b: float, minimum: float) -> tuple[float, float]:
     """Return (low, high), widened around the middle to at least `minimum`."""
     low, high = min(a, b), max(a, b)
@@ -529,7 +537,7 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
                 self._plan(room_ids)
                 # CleanArea joins the list itself: never hand it a string.
                 await self._start_job(
-                    area(CleanMode.SPOT_AREA, room_ids, int(params.get("cleanings", 1)))
+                    area(CleanMode.SPOT_AREA, room_ids, _passes(params))
                 )
             else:
                 coords = params.get("coordinates") or []
@@ -545,7 +553,7 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
                     )
                 self._plan([])
                 await self._start_job(
-                    area(CleanMode.CUSTOM_AREA, values, int(params.get("cleanings", 1)))
+                    area(CleanMode.CUSTOM_AREA, values, _passes(params))
                 )
             return
         await self._device.execute_command(self._capability.custom.set(command, params))

@@ -333,3 +333,33 @@ async def test_reconfigure_shows_the_current_local_server(hass: HomeAssistant) -
     assert suggested[CONF_OVERRIDE_REST_URL] == SELF_HOSTED[CONF_OVERRIDE_REST_URL]
     assert suggested[CONF_USERNAME] == "bumper@local.lan"
     assert suggested[CONF_PASSWORD] is None
+
+
+async def test_reconfigure_keeps_what_was_found_about_the_robots(hass: HomeAssistant) -> None:
+    """The robots found to keep a single map are the same ones after the switch."""
+    from custom_components.yeedi.const import CONF_SINGLE_MAP
+
+    entry, _form, result = await _reconfigure(
+        hass,
+        {**ACCOUNT, "device_id": "ABCD1234", CONF_SINGLE_MAP: ["d1"]},
+        "self_hosted",
+        {CONF_COUNTRY: "US", **SELF_HOSTED},
+    )
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.data[CONF_SINGLE_MAP] == ["d1"]
+
+
+async def test_form_comes_back_without_the_placeholder_account(hass: HomeAssistant) -> None:
+    """After an error the local server form shows what was typed, not "bumper@local.lan"."""
+    flow = YeediConfigFlow()
+    flow.hass = hass
+    flow.context = {"source": config_entries.SOURCE_USER}
+    m = _flow_mocks(_robots())
+    with m[0], m[1], m[2], m[3], m[4]:
+        result = await flow.async_step_self_hosted({CONF_COUNTRY: "FR", **SELF_HOSTED})
+    assert result["errors"] == {"base": "no_robot"}
+    suggested = {
+        str(key): (key.description or {}).get("suggested_value") for key in result["data_schema"].schema
+    }
+    assert suggested[CONF_USERNAME] is None and suggested[CONF_PASSWORD] is None
+    assert suggested[CONF_OVERRIDE_REST_URL] == SELF_HOSTED[CONF_OVERRIDE_REST_URL]

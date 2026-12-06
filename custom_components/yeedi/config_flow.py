@@ -52,6 +52,7 @@ from .const import (
     CONF_ACCOUNT_CREDENTIALS,
     CONF_OVERRIDE_MQTT_URL,
     CONF_OVERRIDE_REST_URL,
+    CONF_SINGLE_MAP,
     CONF_STATION,
     CONF_VERIFY_MQTT_CERTIFICATE,
     DOMAIN,
@@ -200,8 +201,12 @@ class YeediConfigFlow(ConfigFlow, domain=DOMAIN):
             )
         if self.source == SOURCE_RECONFIGURE:
             # The whole data is replaced: going back to the cloud drops the local addresses.
+            # The robots are the same ones: what was found about them is kept.
+            entry = self._get_reconfigure_entry()
+            if CONF_SINGLE_MAP in entry.data:
+                self._input[CONF_SINGLE_MAP] = entry.data[CONF_SINGLE_MAP]
             return self.async_update_reload_and_abort(
-                self._get_reconfigure_entry(),
+                entry,
                 title=self._input[CONF_USERNAME],
                 data=self._input,
             )
@@ -298,6 +303,7 @@ class YeediConfigFlow(ConfigFlow, domain=DOMAIN):
         self, user_input: dict[str, Any] | None, step_id: str
     ) -> ConfigFlowResult:
         errors: dict[str, str] = {}
+        shown = user_input
         if user_input:
             user_input = dict(user_input)
             if step_id == "self_hosted":
@@ -328,7 +334,8 @@ class YeediConfigFlow(ConfigFlow, domain=DOMAIN):
                 return await self.async_step_device_verification()
             if not errors:
                 return self._finish_flow()
-        return self._show_form(user_input, errors, step_id)
+        # The form comes back as it was filled in, without the placeholder account.
+        return self._show_form(shown, errors, step_id)
 
     async def _async_try_login(self, user_input: dict[str, Any]) -> dict[str, str] | None:
         """Log in; None when yeedi sent a verification code to enter next."""

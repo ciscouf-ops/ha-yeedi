@@ -318,3 +318,15 @@ async def test_start_accepted_then_ignored_is_sent_the_other_way(monkeypatch) ->
     await vac.async_start()
     await asyncio.sleep(0.08)
     assert device.commands == [start]
+
+
+def test_send_command_passes_are_one_or_two() -> None:
+    """``vacuum.send_command`` takes free values: the passes stay 1 or 2, as the actions."""
+    from custom_components.yeedi.vacuum import _passes
+
+    assert _passes({}) == 1
+    assert _passes({"cleanings": "2"}) == 2
+    assert _passes({"cleanings": 5}) == 2
+    assert _passes({"cleanings": 0}) == 1
+    assert _passes({"cleanings": "twice"}) == 1
+    assert _passes({"cleanings": None}) == 1

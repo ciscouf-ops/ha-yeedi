@@ -36,8 +36,9 @@
 - A local server address that is not valid says so ("The self-hosted address is not valid") instead of an unexpected error.
 - **A local server that lists no robot stops the setup**, with what to check: a robot shows up there only once it has connected to the server (not when signing in again). Later on, the same shows in Settings > Repairs.
 - **An MQTT address without `mqtt://` or `mqtts://` says it is not valid** (it was an unexpected error), and `mqtt://` (Bumper's port 1883, no TLS) works with the certificate check off.
-- **Switch between the cloud and a local server without deleting the entry**: *Reconfigure* on the entry offers the same choice as the setup. The entry, its entities and their names stay; going back to the cloud drops the local addresses.
+- **Switch between the cloud and a local server without deleting the entry**: *Reconfigure* on the entry offers the same choice as the setup. The entry, its entities and their names stay, with what was found about the robots (a single map); going back to the cloud drops the local addresses.
 - **On a local server the e-mail and password may stay empty** (Bumper accepts any account); a placeholder account is used.
+- `vacuum.send_command` with `spot_area` or `custom_area`: `cleanings` is kept to 1 or 2, as in the `yeedi.clean_rooms` and `yeedi.clean_zone` actions; a value that is not a number no longer fails.
 - README: a second vac max works with Bumper; the certificate script's real option (`create-cert.sh --rsa`), the names the robot asks for, a DNS rule limited to the robot, and the four limits Docker needs in a Proxmox LXC container.
 
 ### Walls and floor on the map card
