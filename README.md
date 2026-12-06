@@ -80,16 +80,12 @@ Download `yeedi.zip` from the [latest release](https://github.com/ciscouf-ops/ha
 
 ### Self-hosted server (Bumper, experimental)
 
-The robot can talk to a local [Bumper](https://github.com/MVladislav/bumper) server instead of the yeedi cloud. Yeedi robots use the same Ecovacs servers (`ecouser.net`), and Bumper knows every yeedi model (they are in its product list).
+The integration can talk to a local [Bumper](https://github.com/MVladislav/bumper) server instead of the yeedi cloud. **Experimental: only tried with a yeedi vac max** (`04z443`). Keep the yeedi cloud unless you know you want this.
 
-**Experimental: works with a yeedi vac max** (`04z443`, firmware 1.2.9), confirmed on two setups. No other yeedi robot has been tried yet, and none is on Bumper's compatibility page. Keep the yeedi cloud unless you know you want this.
+Setting up Bumper (Docker, DNS, certificates) is described in [its documentation](https://github.com/MVladislav/bumper). Two things found with the vac max that are not in it:
 
-Nothing in the integration depends on the model. What changes from one robot to another is set up in Bumper:
-
-1. **Run Bumper with its Docker setup and its nginx front**, as its documentation describes. Some robots send their MQTT on port **443**, where Bumper serves its web pages (the vac max asks for `mq-ww.ecouser.net` or, depending on the account's country, names like `jmq-ngiot-fr.area.ww.ecouser.net`, plus `iotin-ww.ecouser.net`); the nginx front passes it on to Bumper's MQTT port. Without it, point that name at a second address whose port 443 is forwarded to Bumper's port 8883.
-2. **DNS**: send `ecouser.net`, `ecouser.com`, `ecovacs.com` and `ecovacs.net`, with all their subdomains, to Bumper. Only the robot needs this: with AdGuard Home, a rule such as `||ecouser.net^$dnsrewrite=<Bumper IP>,client=<robot IP>` leaves your phone and Home Assistant on the real cloud until you switch.
-3. **Certificates**: start with RSA (`bash scripts/certs/create-cert.sh --rsa` in Bumper's folder, before the first start). Yeedi robots are built on older Ecovacs hardware, and the vac max did not accept Bumper's default (EC) certificates. `openssl x509 -in certs/bumper.crt -noout -text | grep 'Public Key Algorithm'` must say `rsaEncryption`.
-4. **Restart the robot** and wait until it shows up in Bumper's web page (port 8007). Bumper only lists the robots that have connected to it, so Home Assistant finds nothing before that. A robot that never shows up may check the cloud's own certificate (pinning): nothing in Home Assistant can change that.
+- It did not accept Bumper's default (EC) certificates: create RSA ones (`create-cert.sh --rsa`) before the first start.
+- Bumper only lists the robots that have connected to it. Restart the robot and wait until it shows up in Bumper's web page before adding the integration.
 
 Then add the integration, choose **Local server (Bumper, experimental)** and fill in:
 
@@ -99,20 +95,9 @@ Then add the integration, choose **Local server (Bumper, experimental)** and fil
 | MQTT address | `mqtts://192.168.1.10:8883`, or `mqtt://192.168.1.10:1883` without TLS |
 | Verify the MQTT server certificate | off (Bumper signs its certificate with its own authority) |
 
-The e-mail and password may stay empty: Bumper accepts any account. The option names are the same as in Home Assistant's Ecovacs integration.
+The e-mail and password may stay empty. The option names are the same as in Home Assistant's Ecovacs integration.
 
-**Switching an existing robot** between the cloud and Bumper: on the integration's entry, choose **Reconfigure** and pick the other mode. The entry, the entities and their names stay as they are. (Before 0.2.15b10: delete the entry and add it again; Home Assistant gives the entities back their names, as long as the robot is the same.) A robot that has switched to Bumper no longer shows up in the yeedi app.
-
-**Bumper in a Proxmox LXC container**: Docker inside an unprivileged container cannot raise the limits Bumper's Compose file asks for (`error setting rlimit type 8: operation not permitted`, then types 7, 1 and 9). Give them to the container on the Proxmox host, then restart it:
-
-```
-lxc.prlimit.memlock: unlimited
-lxc.prlimit.nofile: 1048576
-lxc.prlimit.fsize: unlimited
-lxc.prlimit.as: unlimited
-```
-
-(lines added to `/etc/pve/lxc/<id>.conf`; the container also needs `nesting=1,keyctl=1`).
+To switch an existing robot between the cloud and Bumper, choose **Reconfigure** on the integration's entry: the entry, the entities and their names stay as they are.
 
 ## Room and zone cleaning
 
