@@ -150,6 +150,8 @@ function showPart(config, key) {
   return !(CONTROL_KEYS.includes(key) && config && config.controls === false);
 }
 
+// What the robot's place on screen depends on: the origin and the scale of the drawing.
+const geoKey = (card) => (card._geo ? `${card._geo.x0}|${card._geo.y1}|${card._scale}` : '');
 const MIN_ZONE_MM = 1000; // smallest side of a zone sent to the robot
 const PALETTE = ['#4f8edc', '#e0a04a', '#5bb07a', '#c46fb8', '#d96a5c', '#4fb3bf', '#9a8bd6', '#b5a046'];
 
@@ -273,6 +275,40 @@ class YeediMapCard extends HTMLElement {
     return url;
   }
 
+  // A full render (a sensor of the robot changed) draws the robot anew at its last
+  // position, ahead of where it was gliding: start it where it was on screen, so it
+  // moves on instead of jumping.
+  _glide(from) {
+    const g = this.shadowRoot && this.shadowRoot.querySelector('.robotg');
+    if (!g) return;
+    if (from && from !== 'none') {
+      const to = g.style.transform;
+      g.style.transition = 'none';
+      g.style.transform = from;
+      g.getBoundingClientRect(); // taken into account before the move
+      g.style.transition = '';
+      g.style.transform = to;
+    }
+    this._pace(g);
+  }
+
+  // The glide lasts a little longer than the time between two positions: some robots
+  // report theirs every second, others are asked every three seconds. A fixed
+  // duration made the robot lag far behind, or stop between two positions.
+  _pace(g) {
+    const r = this._data && this._data.robot;
+    const at = r ? `${r.x}|${r.y}` : '';
+    if (at && at !== this._posKey) {
+      const now = performance.now();
+      if (this._posAt) {
+        const gap = Math.min(4000, Math.max(500, now - this._posAt));
+        this._gap = this._gap ? this._gap * 0.6 + gap * 0.4 : gap;
+      }
+      this._posAt = now; this._posKey = at;
+    }
+    if (g && this._gap) g.style.transitionDuration = `${(this._gap * 1.2 / 1000).toFixed(2)}s`;
+  }
+
   // While the robot cleans, a new position arrives every few seconds. When
   // only the robot and its trace changed, move them in place (the robot
   // glides there with a CSS transition) instead of rebuilding the card.
@@ -292,6 +328,7 @@ class YeediMapCard extends HTMLElement {
     const g = svg.querySelector('.robotg');
     if (!g && this._show('robot')) return false;
     if (g) {
+    this._pace(g);
     g.style.transform = `translate(${rx.toFixed(0)}px,${ry.toFixed(0)}px) scale(${this._scale})`;
     const a = ((d.robot.a || 0) * Math.PI) / 180;
     const line = g.querySelector('.heading');
@@ -512,6 +549,9 @@ class YeediMapCard extends HTMLElement {
     else if (!this._show('map')) body = this._show('buttons') && this._data && this._data.rooms.length ? `<div class="nomap">${this._roomChips(moving)}</div>` : '';
     else body = this._map(moving);
 
+    // Where the robot is on screen now (it may be gliding), to carry on from there.
+    const oldRobot = moving ? this.shadowRoot.querySelector('.robotg') : null;
+    const from = oldRobot && this._geoKey === geoKey(this) ? getComputedStyle(oldRobot).transform : null;
     this.shadowRoot.innerHTML = `
       <style>${STYLE}</style>
       <ha-card>
@@ -520,6 +560,8 @@ class YeediMapCard extends HTMLElement {
         ${body}
         ${st ? this._controls(st, r, moving) : ''}
       </ha-card>`;
+    this._geoKey = geoKey(this);
+    this._glide(from);
   }
 
   // The robot reports room outlines as coarse staircases. Steps shorter than

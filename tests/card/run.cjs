@@ -280,6 +280,41 @@ function eq(a, b, what) { if (norm(a) !== norm(b)) throw new Error(`${what}: ${n
     await hidden.page.close();
   });
 
+  await test('cleaning: a full render does not make the robot jump ahead', async () => {
+    const { page, errors } = await open(browser, 'vac_station');
+    const x = () => page.evaluate(() => {
+      const g = document.querySelector('yeedi-map-card').shadowRoot.querySelector('.robotg');
+      return new DOMMatrix(getComputedStyle(g).transform).m41;
+    });
+    const move = (dx) => page.evaluate((d) => {
+      const data = { ...window.FIXTURE.data, robot: { ...window.FIXTURE.data.robot, x: window.FIXTURE.data.robot.x + d } };
+      window.push(data);
+    }, dx);
+    const start = await x();
+    await move(1500); // a new position: the robot glides there
+    await page.waitForTimeout(300);
+    const gliding = await x();
+    if (!(gliding > start && gliding < start + 1400)) throw new Error(`not gliding: ${start} -> ${gliding}`);
+    // A sensor of the robot changes: the whole card is drawn again.
+    await page.evaluate(() => {
+      const card = document.querySelector('yeedi-map-card');
+      const st = window.hass.states['vacuum.robot'];
+      window.hass = { ...window.hass, states: { ...window.hass.states, 'vacuum.robot': { ...st, last_updated: 'later' } } };
+      card.hass = window.hass;
+    });
+    const after = await x();
+    if (Math.abs(after - gliding) > 300) throw new Error(`jumped: ${gliding} -> ${after} (target ${start + 1500})`);
+    await page.waitForTimeout(3500);
+    const end = await x();
+    if (Math.abs(end - (start + 1500)) > 5) throw new Error(`did not arrive: ${end} != ${start + 1500}`);
+    // Positions one second apart: the glide gets shorter than the fixed 2.5 s.
+    for (let i = 1; i <= 4; i++) { await move(1500 + i * 200); await page.waitForTimeout(1000); }
+    const dur = await page.evaluate(() => parseFloat(document.querySelector('yeedi-map-card').shadowRoot.querySelector('.robotg').style.transitionDuration));
+    if (!(dur > 0.8 && dur < 2)) throw new Error(`glide of ${dur}s for a position every second`);
+    eq(errors, [], 'errors');
+    await page.close();
+  });
+
   await test('editor writes only the changed parts', async () => {
     const { page } = await open(browser, 'vac_max');
     const got = await page.evaluate(() => {
