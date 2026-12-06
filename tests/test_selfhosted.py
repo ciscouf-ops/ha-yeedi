@@ -232,3 +232,104 @@ async def test_local_server_must_list_a_robot(hass: HomeAssistant, listed, error
         assert result["errors"] == {"base": error}
     else:
         assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+def _flow_mocks(get_devices=None):
+    mqtt = MagicMock()
+    mqtt.return_value.verify_config = AsyncMock()
+    return (
+        patch("custom_components.yeedi.config_flow.YeediAuthenticator", return_value=_authenticator()),
+        patch("custom_components.yeedi.config_flow.create_yeedi_rest_config"),
+        patch("custom_components.yeedi.config_flow.create_mqtt_config"),
+        patch("custom_components.yeedi.config_flow.MqttClient", mqtt),
+        patch(
+            "custom_components.yeedi.config_flow.ApiClient.get_devices",
+            get_devices or _robots(ROBOT),
+        ),
+    )
+
+
+async def test_local_server_account_may_stay_empty(hass: HomeAssistant) -> None:
+    """Bumper accepts any account: the form no longer requires one."""
+    flow = YeediConfigFlow()
+    flow.hass = hass
+    flow.context = {"source": config_entries.SOURCE_USER}
+    form = await flow.async_step_self_hosted()
+    required = {str(key) for key in form["data_schema"].schema if isinstance(key, vol_required())}
+    assert CONF_USERNAME not in required and CONF_PASSWORD not in required
+
+    m = _flow_mocks()
+    with m[0], m[1], m[2], m[3], m[4]:
+        result = await flow.async_step_self_hosted({CONF_COUNTRY: "FR", **SELF_HOSTED})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"][CONF_USERNAME] == "bumper@local.lan"
+    assert len(result["data"][CONF_PASSWORD]) >= 6
+
+
+def vol_required():
+    from custom_components.yeedi.config_flow import vol
+
+    return vol.Required
+
+
+async def _reconfigure(hass: HomeAssistant, data: dict, choice: str, user_input: dict):
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    from custom_components.yeedi.const import DOMAIN
+
+    entry = MockConfigEntry(domain=DOMAIN, title=data[CONF_USERNAME], data=data)
+    entry.add_to_hass(hass)
+    flow = YeediConfigFlow()
+    flow.hass = hass
+    flow.handler = DOMAIN
+    flow.context = {"source": config_entries.SOURCE_RECONFIGURE, "entry_id": entry.entry_id}
+    menu = await flow.async_step_reconfigure()
+    assert menu["type"] is FlowResultType.MENU
+    assert menu["menu_options"] == ["cloud", "self_hosted"]
+    form = await getattr(flow, f"async_step_{choice}")()
+    m = _flow_mocks()
+    with m[0], m[1], m[2], m[3], m[4], patch.object(
+        hass.config_entries, "async_schedule_reload"
+    ):
+        result = await getattr(flow, f"async_step_{choice}")(user_input)
+    return entry, form, result
+
+
+async def test_reconfigure_cloud_to_local_keeps_the_entry(hass: HomeAssistant) -> None:
+    entry, form, result = await _reconfigure(
+        hass, {**ACCOUNT, "device_id": "ABCD1234"}, "self_hosted", {CONF_COUNTRY: "US", **SELF_HOSTED}
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.data[CONF_OVERRIDE_REST_URL] == SELF_HOSTED[CONF_OVERRIDE_REST_URL]
+    assert entry.data["device_id"] == "ABCD1234"
+    assert entry.data[CONF_USERNAME] == "bumper@local.lan"
+    assert entry.title == "bumper@local.lan"
+
+
+async def test_reconfigure_local_to_cloud_drops_the_addresses(hass: HomeAssistant) -> None:
+    local = {CONF_USERNAME: "bumper@local.lan", CONF_PASSWORD: "bumper", CONF_COUNTRY: "FR", **SELF_HOSTED, "device_id": "ABCD1234"}
+    entry, form, result = await _reconfigure(hass, local, "cloud", ACCOUNT)
+    # The placeholder Bumper account is not offered for the cloud.
+    suggested = {
+        str(key): (key.description or {}).get("suggested_value") for key in form["data_schema"].schema
+    }
+    assert suggested[CONF_USERNAME] is None
+    assert suggested[CONF_PASSWORD] is None
+    assert suggested[CONF_COUNTRY] == "FR"
+    assert result["reason"] == "reconfigure_successful"
+    for key in (CONF_OVERRIDE_REST_URL, CONF_OVERRIDE_MQTT_URL, CONF_VERIFY_MQTT_CERTIFICATE):
+        assert key not in entry.data
+    assert entry.data[CONF_USERNAME] == ACCOUNT[CONF_USERNAME]
+    assert entry.data["device_id"] == "ABCD1234"
+
+
+async def test_reconfigure_shows_the_current_local_server(hass: HomeAssistant) -> None:
+    local = {CONF_USERNAME: "bumper@local.lan", CONF_PASSWORD: "bumper", CONF_COUNTRY: "FR", **SELF_HOSTED}
+    _entry, form, _result = await _reconfigure(hass, local, "self_hosted", {CONF_COUNTRY: "FR", **SELF_HOSTED})
+    suggested = {
+        str(key): (key.description or {}).get("suggested_value") for key in form["data_schema"].schema
+    }
+    assert suggested[CONF_OVERRIDE_REST_URL] == SELF_HOSTED[CONF_OVERRIDE_REST_URL]
+    assert suggested[CONF_USERNAME] == "bumper@local.lan"
+    assert suggested[CONF_PASSWORD] is None

@@ -32,6 +32,7 @@ except ImportError:  # Home Assistant before probatio
 
 from homeassistant.config_entries import (
     SOURCE_REAUTH,
+    SOURCE_RECONFIGURE,
     ConfigEntry,
     ConfigFlow,
     ConfigFlowResult,
@@ -54,6 +55,9 @@ from .const import (
     CONF_STATION,
     CONF_VERIFY_MQTT_CERTIFICATE,
     DOMAIN,
+    LOCAL_PASSWORD,
+    LOCAL_USERNAME,
+    SELF_HOSTED_KEYS,
 )
 from .hardware import register_yeedi_models
 from .selfhosted import mqtt_kwargs, rest_url
@@ -194,6 +198,13 @@ class YeediConfigFlow(ConfigFlow, domain=DOMAIN):
             return self.async_update_reload_and_abort(
                 self._get_reauth_entry(), data_updates=self._input
             )
+        if self.source == SOURCE_RECONFIGURE:
+            # The whole data is replaced: going back to the cloud drops the local addresses.
+            return self.async_update_reload_and_abort(
+                self._get_reconfigure_entry(),
+                title=self._input[CONF_USERNAME],
+                data=self._input,
+            )
         return self.async_create_entry(title=self._input[CONF_USERNAME], data=self._input)
 
     def _show_form(
@@ -202,11 +213,13 @@ class YeediConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str],
         step_id: str = "cloud",
     ) -> ConfigFlowResult:
+        # Bumper accepts any account: on a local server the account may stay empty.
+        account = vol.Optional if step_id == "self_hosted" else vol.Required
         schema: dict[Any, Any] = {
-            vol.Required(CONF_USERNAME): selector.TextSelector(
+            account(CONF_USERNAME): selector.TextSelector(
                 selector.TextSelectorConfig(type=selector.TextSelectorType.EMAIL)
             ),
-            vol.Required(CONF_PASSWORD): selector.TextSelector(
+            account(CONF_PASSWORD): selector.TextSelector(
                 selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
             ),
             vol.Required(CONF_COUNTRY): selector.CountrySelector(),
@@ -225,7 +238,7 @@ class YeediConfigFlow(ConfigFlow, domain=DOMAIN):
                 ): selector.BooleanSelector(),
             }
         if not user_input:
-            user_input = {CONF_COUNTRY: self.hass.config.country}
+            user_input = self._current_values(step_id)
         return self.async_show_form(
             step_id=step_id,
             data_schema=self.add_suggested_values_to_schema(
@@ -244,6 +257,31 @@ class YeediConfigFlow(ConfigFlow, domain=DOMAIN):
             return await self._async_login(user_input, step)
         return self.async_show_menu(step_id="user", menu_options=["cloud", "self_hosted"])
 
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Switch an entry between the yeedi cloud and a local server, keeping its entities."""
+        return self.async_show_menu(
+            step_id="reconfigure", menu_options=["cloud", "self_hosted"]
+        )
+
+    def _current_values(self, step_id: str) -> dict[str, Any]:
+        """What the form starts with: the country, and the entry's values when reconfiguring.
+
+        The password is never shown again, and the account of the other mode is not
+        carried over (a placeholder Bumper account would make no sense on the cloud).
+        """
+        values: dict[str, Any] = {CONF_COUNTRY: self.hass.config.country}
+        if self.source != SOURCE_RECONFIGURE:
+            return values
+        data = self._get_reconfigure_entry().data
+        values[CONF_COUNTRY] = data.get(CONF_COUNTRY) or values[CONF_COUNTRY]
+        if _self_hosted(data) == (step_id == "self_hosted"):
+            values[CONF_USERNAME] = data.get(CONF_USERNAME)
+        if step_id == "self_hosted":
+            values |= {key: data[key] for key in SELF_HOSTED_KEYS if key in data}
+        return values
+
     async def async_step_cloud(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -261,7 +299,27 @@ class YeediConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input:
-            if self.source != SOURCE_REAUTH:
+            user_input = dict(user_input)
+            if step_id == "self_hosted":
+                user_input[CONF_USERNAME] = (
+                    user_input.get(CONF_USERNAME) or ""
+                ).strip() or LOCAL_USERNAME
+                user_input[CONF_PASSWORD] = user_input.get(CONF_PASSWORD) or LOCAL_PASSWORD
+            else:
+                for key in SELF_HOSTED_KEYS:
+                    user_input.pop(key, None)
+            if self.source == SOURCE_RECONFIGURE:
+                entry = self._get_reconfigure_entry()
+                if any(
+                    other.data.get(CONF_USERNAME) == user_input[CONF_USERNAME]
+                    for other in self._async_current_entries(include_ignore=False)
+                    if other.entry_id != entry.entry_id
+                ):
+                    return self.async_abort(reason="already_configured")
+                # Same client id as before: the robot and Home Assistant see the same device.
+                if entry.data.get(CONF_DEVICE_ID):
+                    user_input.setdefault(CONF_DEVICE_ID, entry.data[CONF_DEVICE_ID])
+            elif self.source != SOURCE_REAUTH:
                 self._async_abort_entries_match({CONF_USERNAME: user_input[CONF_USERNAME]})
             if getattr(self, "_input", None) and CONF_DEVICE_ID in self._input:
                 user_input.setdefault(CONF_DEVICE_ID, self._input[CONF_DEVICE_ID])

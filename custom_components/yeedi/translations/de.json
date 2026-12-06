@@ -20,7 +20,7 @@
       },
       "self_hosted": {
         "title": "Lokaler Server (Bumper)",
-        "description": "Experimentell, nur mit einem yeedi vac max getestet. Der Roboter muss bereits auf der Webseite von Bumper erscheinen (Port 8007). Neuere Roboter lehnen einen lokalen Server möglicherweise ab.",
+        "description": "Experimentell, nur mit einem yeedi vac max getestet. Der Roboter muss bereits auf der Webseite von Bumper erscheinen (Port 8007). Neuere Roboter lehnen einen lokalen Server möglicherweise ab. E-Mail und Passwort können leer bleiben.",
         "data": {
           "username": "E-Mail",
           "password": "Passwort",
@@ -30,6 +30,8 @@
           "verify_mqtt_certificate": "Zertifikat des MQTT-Servers prüfen"
         },
         "data_description": {
+          "username": "Optional: Bumper akzeptiert jedes Konto. Leer lassen für einen Platzhalter.",
+          "password": "Optional, wie die E-Mail.",
           "override_rest_url": "Nur für einen lokalen Server wie Bumper, z. B. http://192.168.1.10:8007.",
           "override_mqtt_url": "Nur für einen lokalen Server wie Bumper, z. B. mqtts://192.168.1.10:8883.",
           "verify_mqtt_certificate": "Für Bumper ausschalten: Bumper signiert sein Zertifikat mit einer eigenen Zertifizierungsstelle."
@@ -48,6 +50,14 @@
         "data": {
           "verification_code": "Bestätigungscode"
         }
+      },
+      "reconfigure": {
+        "title": "Verbindung ändern",
+        "description": "Zwischen der yeedi-Cloud und einem lokalen Server wechseln. Roboter und Entitäten bleiben gleich.",
+        "menu_options": {
+          "cloud": "yeedi-Cloud (empfohlen)",
+          "self_hosted": "Lokaler Server (Bumper, experimentell)"
+        }
       }
     },
     "error": {
@@ -60,7 +70,8 @@
     },
     "abort": {
       "already_configured": "Dieses Konto ist bereits eingerichtet",
-      "reauth_successful": "Erneute Anmeldung erfolgreich"
+      "reauth_successful": "Erneute Anmeldung erfolgreich",
+      "reconfigure_successful": "Die Verbindung wurde geändert"
     }
   },
   "entity": {

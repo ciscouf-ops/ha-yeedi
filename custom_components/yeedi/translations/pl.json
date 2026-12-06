@@ -20,7 +20,7 @@
       },
       "self_hosted": {
         "title": "Serwer lokalny (Bumper)",
-        "description": "Funkcja eksperymentalna, testowana tylko z yeedi vac max. Robot musi już być widoczny na stronie Bumpera (port 8007). Nowsze roboty mogą odrzucić serwer lokalny.",
+        "description": "Funkcja eksperymentalna, testowana tylko z yeedi vac max. Robot musi już być widoczny na stronie Bumpera (port 8007). Nowsze roboty mogą odrzucić serwer lokalny. E-mail i hasło mogą pozostać puste.",
         "data": {
           "username": "E-mail",
           "password": "Hasło",
@@ -30,6 +30,8 @@
           "verify_mqtt_certificate": "Sprawdzaj certyfikat serwera MQTT"
         },
         "data_description": {
+          "username": "Opcjonalnie: Bumper akceptuje dowolne konto. Zostaw puste, aby użyć konta zastępczego.",
+          "password": "Opcjonalnie, jak e-mail.",
           "override_rest_url": "Tylko dla lokalnego serwera, np. Bumper: http://192.168.1.10:8007.",
           "override_mqtt_url": "Tylko dla lokalnego serwera, np. Bumper: mqtts://192.168.1.10:8883.",
           "verify_mqtt_certificate": "Wyłącz dla Bumpera, który podpisuje certyfikat własnym urzędem certyfikacji."
@@ -48,6 +50,14 @@
         "data": {
           "verification_code": "Kod weryfikacyjny"
         }
+      },
+      "reconfigure": {
+        "title": "Zmień połączenie",
+        "description": "Przełącz między chmurą yeedi a serwerem lokalnym. Robot i jego encje pozostają takie same.",
+        "menu_options": {
+          "cloud": "Chmura yeedi (zalecane)",
+          "self_hosted": "Serwer lokalny (Bumper, eksperymentalny)"
+        }
       }
     },
     "error": {
@@ -60,7 +70,8 @@
     },
     "abort": {
       "already_configured": "Konto jest już skonfigurowane",
-      "reauth_successful": "Ponowne uwierzytelnienie powiodło się"
+      "reauth_successful": "Ponowne uwierzytelnienie powiodło się",
+      "reconfigure_successful": "Połączenie zostało zmienione"
     }
   },
   "entity": {

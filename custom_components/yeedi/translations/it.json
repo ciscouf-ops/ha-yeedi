@@ -20,7 +20,7 @@
       },
       "self_hosted": {
         "title": "Server locale (Bumper)",
-        "description": "Sperimentale, testato solo con un yeedi vac max. Il robot deve già comparire nella pagina web di Bumper (porta 8007). I robot più recenti potrebbero rifiutare un server locale.",
+        "description": "Sperimentale, testato solo con un yeedi vac max. Il robot deve già comparire nella pagina web di Bumper (porta 8007). I robot più recenti potrebbero rifiutare un server locale. E-mail e password possono restare vuote.",
         "data": {
           "username": "E-mail",
           "password": "Password",
@@ -30,6 +30,8 @@
           "verify_mqtt_certificate": "Verifica il certificato del server MQTT"
         },
         "data_description": {
+          "username": "Facoltativo: Bumper accetta qualsiasi account. Lascia vuoto per usare un segnaposto.",
+          "password": "Facoltativa, come l'e-mail.",
           "override_rest_url": "Solo per un server locale come Bumper, ad es. http://192.168.1.10:8007.",
           "override_mqtt_url": "Solo per un server locale come Bumper, ad es. mqtts://192.168.1.10:8883.",
           "verify_mqtt_certificate": "Disattivalo per Bumper, che firma il certificato con la propria autorità di certificazione."
@@ -48,6 +50,14 @@
         "data": {
           "verification_code": "Codice di verifica"
         }
+      },
+      "reconfigure": {
+        "title": "Cambia la connessione",
+        "description": "Passa dal cloud yeedi a un server locale, o viceversa. Il robot e le sue entità restano gli stessi.",
+        "menu_options": {
+          "cloud": "Cloud yeedi (consigliato)",
+          "self_hosted": "Server locale (Bumper, sperimentale)"
+        }
       }
     },
     "error": {
@@ -60,7 +70,8 @@
     },
     "abort": {
       "already_configured": "Questo account è già configurato",
-      "reauth_successful": "Nuova autenticazione riuscita"
+      "reauth_successful": "Nuova autenticazione riuscita",
+      "reconfigure_successful": "La connessione è stata modificata"
     }
   },
   "entity": {

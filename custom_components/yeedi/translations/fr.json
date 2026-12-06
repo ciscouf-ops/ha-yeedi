@@ -20,7 +20,7 @@
       },
       "self_hosted": {
         "title": "Serveur local (Bumper)",
-        "description": "Expérimental, testé uniquement avec un yeedi vac max. Le robot doit déjà apparaître dans la page web de Bumper (port 8007). Les robots récents peuvent refuser un serveur local.",
+        "description": "Expérimental, testé uniquement avec un yeedi vac max. Le robot doit déjà apparaître dans la page web de Bumper (port 8007). Les robots récents peuvent refuser un serveur local. L'e-mail et le mot de passe peuvent rester vides.",
         "data": {
           "username": "E-mail",
           "password": "Mot de passe",
@@ -30,6 +30,8 @@
           "verify_mqtt_certificate": "Vérifier le certificat du serveur MQTT"
         },
         "data_description": {
+          "username": "Facultatif : Bumper accepte n'importe quel compte. Laisser vide pour utiliser un compte factice.",
+          "password": "Facultatif, comme l'e-mail.",
           "override_rest_url": "Uniquement pour un serveur local comme Bumper, par ex. http://192.168.1.10:8007.",
           "override_mqtt_url": "Uniquement pour un serveur local comme Bumper, par ex. mqtts://192.168.1.10:8883.",
           "verify_mqtt_certificate": "À désactiver pour Bumper, qui signe son certificat avec sa propre autorité de certification."
@@ -48,6 +50,14 @@
         "data": {
           "verification_code": "Code de vérification"
         }
+      },
+      "reconfigure": {
+        "title": "Changer la connexion",
+        "description": "Passer du cloud yeedi à un serveur local, ou l'inverse. Le robot et ses entités restent les mêmes.",
+        "menu_options": {
+          "cloud": "Cloud yeedi (recommandé)",
+          "self_hosted": "Serveur local (Bumper, expérimental)"
+        }
       }
     },
     "error": {
@@ -60,7 +70,8 @@
     },
     "abort": {
       "already_configured": "Ce compte est déjà configuré",
-      "reauth_successful": "Ré-authentification réussie"
+      "reauth_successful": "Ré-authentification réussie",
+      "reconfigure_successful": "La connexion a été modifiée"
     }
   },
   "entity": {

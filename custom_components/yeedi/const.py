@@ -11,6 +11,10 @@ CONF_ACCOUNT_CREDENTIALS = "account_credentials"
 CONF_OVERRIDE_REST_URL = "override_rest_url"
 CONF_OVERRIDE_MQTT_URL = "override_mqtt_url"
 CONF_VERIFY_MQTT_CERTIFICATE = "verify_mqtt_certificate"
+SELF_HOSTED_KEYS = (CONF_OVERRIDE_REST_URL, CONF_OVERRIDE_MQTT_URL, CONF_VERIFY_MQTT_CERTIFICATE)
+# Bumper accepts any account (a password of six characters or more): used when left empty.
+LOCAL_USERNAME = "bumper@local.lan"
+LOCAL_PASSWORD = "bumper"
 
 # Only the components a robot reports get entities (``life_span.types`` of its sheet).
 SUPPORTED_LIFESPANS = (

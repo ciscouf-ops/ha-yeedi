@@ -20,7 +20,7 @@
       },
       "self_hosted": {
         "title": "Lokale server (Bumper)",
-        "description": "Experimenteel, alleen getest met een yeedi vac max. De robot moet al op de webpagina van Bumper staan (poort 8007). Nieuwere robots kunnen een lokale server weigeren.",
+        "description": "Experimenteel, alleen getest met een yeedi vac max. De robot moet al op de webpagina van Bumper staan (poort 8007). Nieuwere robots kunnen een lokale server weigeren. E-mail en wachtwoord mogen leeg blijven.",
         "data": {
           "username": "E-mail",
           "password": "Wachtwoord",
@@ -30,6 +30,8 @@
           "verify_mqtt_certificate": "Certificaat van de MQTT-server controleren"
         },
         "data_description": {
+          "username": "Optioneel: Bumper accepteert elk account. Leeg laten voor een tijdelijk account.",
+          "password": "Optioneel, net als het e-mailadres.",
           "override_rest_url": "Alleen voor een lokale server zoals Bumper, bijv. http://192.168.1.10:8007.",
           "override_mqtt_url": "Alleen voor een lokale server zoals Bumper, bijv. mqtts://192.168.1.10:8883.",
           "verify_mqtt_certificate": "Uitzetten voor Bumper, dat zijn certificaat met een eigen certificaatautoriteit ondertekent."
@@ -48,6 +50,14 @@
         "data": {
           "verification_code": "Verificatiecode"
         }
+      },
+      "reconfigure": {
+        "title": "Verbinding wijzigen",
+        "description": "Wissel tussen de yeedi-cloud en een lokale server. De robot en zijn entiteiten blijven hetzelfde.",
+        "menu_options": {
+          "cloud": "yeedi-cloud (aanbevolen)",
+          "self_hosted": "Lokale server (Bumper, experimenteel)"
+        }
       }
     },
     "error": {
@@ -60,7 +70,8 @@
     },
     "abort": {
       "already_configured": "Account is al geconfigureerd",
-      "reauth_successful": "Opnieuw aanmelden gelukt"
+      "reauth_successful": "Opnieuw aanmelden gelukt",
+      "reconfigure_successful": "De verbinding is gewijzigd"
     }
   },
   "entity": {
