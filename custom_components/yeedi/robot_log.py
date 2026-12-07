@@ -3,7 +3,10 @@
 Testers can download the diagnostics instead of a debug log: what was sent to the
 robot, what it answered (codes such as 20003 "not supported" or 20011 "unknown type")
 and what it pushed. Map and position traffic, which would flood the list and holds the
-plan of the home, is only counted. Identifiers are redacted with the diagnostics.
+plan of the home, is only counted. An exchange repeated as is (the battery asked every
+minute while the robot sits on its dock) is kept once with how many times it came, and
+the firmware telemetry has a short list of its own: hours on the dock no longer push
+out the start the robot refused. Identifiers are redacted with the diagnostics.
 """
 
 from __future__ import annotations
@@ -17,6 +20,9 @@ _SIZE = 60  # exchanges kept per robot
 _TEXT = 500  # characters kept of what was sent or answered
 # Names of the map and position commands and messages: counted, never stored.
 _MAP_WORDS = ("Map", "Pos", "Trace")
+# Firmware telemetry the robot pushes every few minutes: a short list of its own.
+_TELEMETRY_WORDS = ("FwBuryPoint",)
+_TELEMETRY_SIZE = 6
 
 
 def _now() -> str:
@@ -79,6 +85,19 @@ def is_map(name: str) -> bool:
     return any(word in name for word in _MAP_WORDS)
 
 
+def is_telemetry(name: str) -> bool:
+    """Is this firmware telemetry (kept apart from the exchanges)?"""
+    return any(word in name for word in _TELEMETRY_WORDS)
+
+
+def _same(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    """The same exchange again: all alike but the time and the repeat count."""
+    skip = ("at", "times", "until")
+    return {k: v for k, v in a.items() if k not in skip} == {
+        k: v for k, v in b.items() if k not in skip
+    }
+
+
 class RobotLog:
     """Ring buffer of the exchanges of each robot (by its did)."""
 
@@ -86,6 +105,7 @@ class RobotLog:
         """Initialize."""
         self._entries: dict[str, deque[dict[str, Any]]] = {}
         self._counted: dict[str, dict[str, dict[str, Any]]] = {}
+        self._telemetry: dict[str, deque[dict[str, Any]]] = {}
 
     def _add(self, did: str, name: str, entry: dict[str, Any], code: Any = None) -> None:
         if is_map(name):
@@ -95,7 +115,17 @@ class RobotLog:
             if code is not None:
                 counts["last_code"] = code
             return
-        self._entries.setdefault(did, deque(maxlen=_SIZE)).append(entry)
+        if is_telemetry(name):
+            self._telemetry.setdefault(did, deque(maxlen=_TELEMETRY_SIZE)).append(entry)
+            return
+        entries = self._entries.setdefault(did, deque(maxlen=_SIZE))
+        if entries and _same(entries[-1], entry):
+            # The same exchange again: kept once, with how many times and until when.
+            last = entries[-1]
+            last["times"] = last.get("times", 1) + 1
+            last["until"] = entry["at"]
+            return
+        entries.append(entry)
 
     def command(
         self, request: dict[str, Any], response: Any, error: BaseException | None = None
@@ -143,4 +173,5 @@ class RobotLog:
         return {
             "last": list(self._entries.get(did, ())),
             "map_and_position_counts": dict(self._counted.get(did, {})),
+            "telemetry": list(self._telemetry.get(did, ())),
         }

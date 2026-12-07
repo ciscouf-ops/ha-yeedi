@@ -116,3 +116,29 @@ def test_identifiers_are_redacted_in_an_answer_cut_short() -> None:
     assert "aa:bb:cc:dd:ee:ff" not in text
     assert "MyWifi" not in text
     assert "REDACTED" in text
+
+
+def test_an_exchange_repeated_as_is_is_kept_once() -> None:
+    """The battery asked every minute on the dock must not push out a refused start."""
+    log = RobotLog()
+    log.command(_request("clean_V2", {"act": "start"}), _answer(20003, "unknow type"))
+    for _ in range(200):
+        log.command(_request("getBattery"), _answer(0, data={"value": 100, "isLow": 0}))
+    log.command(_request("getBattery"), _answer(0, data={"value": 99, "isLow": 0}))
+    (refused, battery, lower) = log.dump("did1")["last"]
+    assert refused["command"] == "clean_V2"
+    assert battery["times"] == 200
+    assert battery["until"] >= battery["at"]
+    assert lower["data"]["value"] == 99
+    assert "times" not in lower
+
+
+def test_firmware_telemetry_does_not_push_out_the_exchanges() -> None:
+    log = RobotLog()
+    log.command(_request("clean"), _answer(0))
+    for i in range(100):
+        log.message("did1", "onFwBuryPoint", {"content": f"sysinfo {i}"})
+    dump = log.dump("did1")
+    assert [e["command"] for e in dump["last"]] == ["clean"]
+    assert len(dump["telemetry"]) == 6
+    assert dump["telemetry"][-1]["data"]["content"] == "sysinfo 99"

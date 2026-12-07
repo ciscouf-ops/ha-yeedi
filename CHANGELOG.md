@@ -19,6 +19,7 @@
 - **What is not a problem no longer shows as an error.** Recent robots report "cleaning complete", "position updated" and the like through the same message as their errors: the vacuum went to "error" for them, and such a message right after a start counted as a refusal. They are now left aside, as the problem sensor already did.
 - **No more reload each time the yeedi cloud renews the account credentials.** Every entity went unavailable for a few seconds, every few days. The entry now reloads only when its options change.
 - The diagnostics no longer hold the identifiers of the robots found to keep a single map, only how many they are.
+- **The diagnostics keep the exchanges that matter.** The battery asked every minute while the robot sits on its dock filled the list of the last exchanges in an hour, pushing out the start the robot had refused. An exchange repeated as is is now kept once, with how many times it came, and the firmware telemetry has a short list of its own.
 
 ### Consumables
 - **Station consumables of the M12 Pro+ and M16 Infinity:** cleaning solution, mop washing tray, strainer and station maintenance get a sensor and a reset button, on the robots that report them (and in experimental mode). They were read from the robot but had no entity. Nothing changes for the other models.
