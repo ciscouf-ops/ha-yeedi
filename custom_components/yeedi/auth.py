@@ -147,6 +147,12 @@ class YeediAuthenticator(Authenticator):
 
     With a ``robot_log``, each command sent to a robot and its answer are kept for the
     diagnostics.
+
+    ``password_only`` is for a local server (Bumper). deebot-client renews the login
+    from the account credentials of the last login first, and falls back to the
+    password. Bumper refuses that renewal every time ("Expired user login", logged as
+    an error by deebot-client) and its login lasts about 40 minutes: the account
+    credentials are neither used nor kept, the password login is done straight away.
     """
 
     def __init__(
@@ -157,12 +163,14 @@ class YeediAuthenticator(Authenticator):
         *,
         account_credentials: AccountCredentials | None = None,
         robot_log: RobotLog | None = None,
+        password_only: bool = False,
     ) -> None:
+        self._password_only = password_only
         super().__init__(
             config,
             account_id,
             password_hash,
-            account_credentials=account_credentials,
+            account_credentials=None if password_only else account_credentials,
         )
         self._auth_client = YeediAuthClient(
             config,
@@ -171,6 +179,12 @@ class YeediAuthenticator(Authenticator):
             on_account_credentials=self._set_account_credentials,
         )
         self._robot_log = robot_log
+
+    def _set_account_credentials(self, account: AccountCredentials) -> None:
+        """Keep the account credentials of a login, except for a local server."""
+        if self._password_only:
+            return
+        super()._set_account_credentials(account)
 
     async def post_authenticated(
         self,

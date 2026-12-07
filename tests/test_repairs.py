@@ -42,6 +42,8 @@ async def _initialize(hass: HomeAssistant, data: dict, devices: Devices) -> Yeed
 
 async def test_local_server_without_robot(hass: HomeAssistant) -> None:
     controller = await _initialize(hass, {**ACCOUNT, **LOCAL}, Devices([], [], []))
+    # A local server is logged in with the password only (see YeediAuthenticator).
+    assert controller._authenticator._password_only is True
     issue_id = no_robot_issue_id(controller._entry.entry_id)
     issue = ir.async_get(hass).async_get_issue(DOMAIN, issue_id)
     assert issue is not None
@@ -72,6 +74,7 @@ async def test_local_server_without_robot(hass: HomeAssistant) -> None:
 async def test_cloud_without_robot_is_no_repair(hass: HomeAssistant) -> None:
     controller = await _initialize(hass, ACCOUNT, Devices([], [], []))
     assert ir.async_get(hass).async_get_issue(DOMAIN, no_robot_issue_id(controller._entry.entry_id)) is None
+    assert controller._authenticator._password_only is False
 
 
 async def test_unknown_model_is_a_repair_until_it_is_known(hass: HomeAssistant) -> None:

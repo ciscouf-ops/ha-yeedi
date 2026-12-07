@@ -43,6 +43,7 @@
 - **An MQTT address without `mqtt://` or `mqtts://` says it is not valid** (it was an unexpected error), and `mqtt://` (Bumper's port 1883, no TLS) works with the certificate check off.
 - **Switch between the cloud and a local server without deleting the entry**: *Reconfigure* on the entry offers the same choice as the setup. The entry, its entities and their names stay, with what was found about the robots (a single map); going back to the cloud drops the local addresses.
 - **On a local server the e-mail and password may stay empty** (Bumper accepts any account); a placeholder account is used.
+- **No more "Expired user login" error in the log every 40 minutes on a local server.** deebot-client renews the login from the previous one first and falls back to the password; Bumper refuses that renewal each time, at start and then every 40 minutes (its login lasts that long), and the refusal was logged as an error although the password login that followed worked. On a local server the integration now logs in with the password straight away. Nothing changes with the yeedi cloud.
 - `vacuum.send_command` with `spot_area` or `custom_area`: `cleanings` is kept to 1 or 2, as in the `yeedi.clean_rooms` and `yeedi.clean_zone` actions; a value that is not a number no longer fails.
 - README: the Bumper section is shorter and leaves the server setup to Bumper's own documentation.
 

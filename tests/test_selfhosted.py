@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import ssl
+import time
 from unittest.mock import AsyncMock, MagicMock, patch
 
+
 from deebot_client.api_client import Devices
+from deebot_client.models import AccountCredentials, Credentials
 from deebot_client.mqtt_client import create_mqtt_config
 import pytest
 
@@ -14,6 +17,7 @@ from homeassistant.const import CONF_COUNTRY, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 
+from custom_components.yeedi.auth import YeediAuthenticator
 from custom_components.yeedi.config_flow import YeediConfigFlow
 from custom_components.yeedi.const import (
     CONF_OVERRIDE_MQTT_URL,
@@ -81,7 +85,7 @@ async def test_flow_passes_the_self_hosted_addresses(hass: HomeAssistant) -> Non
     mqtt = MagicMock()
     mqtt.return_value.verify_config = AsyncMock()
     with (
-        patch("custom_components.yeedi.config_flow.YeediAuthenticator", return_value=_authenticator()),
+        patch("custom_components.yeedi.config_flow.YeediAuthenticator", return_value=_authenticator()) as authenticator,
         patch("custom_components.yeedi.config_flow.create_yeedi_rest_config") as rest_config,
         patch("custom_components.yeedi.config_flow.create_mqtt_config") as mqtt_config,
         patch("custom_components.yeedi.config_flow.MqttClient", mqtt),
@@ -90,6 +94,7 @@ async def test_flow_passes_the_self_hosted_addresses(hass: HomeAssistant) -> Non
         result = await _run_flow(hass, {**ACCOUNT, **SELF_HOSTED})
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert authenticator.call_args.kwargs["password_only"] is True
     assert rest_config.call_args.kwargs["override_rest_url"] == "http://192.168.1.10:8007"
     assert mqtt_config.call_args.kwargs["override_mqtt_url"] == "mqtts://192.168.1.10:8883"
     assert mqtt_config.call_args.kwargs["ssl_context"].verify_mode == ssl.CERT_NONE
@@ -100,7 +105,7 @@ async def test_flow_without_addresses_uses_the_cloud(hass: HomeAssistant) -> Non
     mqtt = MagicMock()
     mqtt.return_value.verify_config = AsyncMock()
     with (
-        patch("custom_components.yeedi.config_flow.YeediAuthenticator", return_value=_authenticator()),
+        patch("custom_components.yeedi.config_flow.YeediAuthenticator", return_value=_authenticator()) as authenticator,
         patch("custom_components.yeedi.config_flow.create_yeedi_rest_config") as rest_config,
         patch("custom_components.yeedi.config_flow.create_mqtt_config") as mqtt_config,
         patch("custom_components.yeedi.config_flow.MqttClient", mqtt),
@@ -108,6 +113,7 @@ async def test_flow_without_addresses_uses_the_cloud(hass: HomeAssistant) -> Non
         result = await _run_flow(hass, ACCOUNT)
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert authenticator.call_args.kwargs["password_only"] is False
     assert rest_config.call_args.kwargs["override_rest_url"] is None
     assert "override_mqtt_url" not in mqtt_config.call_args.kwargs
 
@@ -363,3 +369,42 @@ async def test_form_comes_back_without_the_placeholder_account(hass: HomeAssista
     }
     assert suggested[CONF_USERNAME] is None and suggested[CONF_PASSWORD] is None
     assert suggested[CONF_OVERRIDE_REST_URL] == SELF_HOSTED[CONF_OVERRIDE_REST_URL]
+
+
+def _credentials() -> Credentials:
+    return Credentials(token="t", user_id="u", expires_at=int(time.time()) + 3600)
+
+
+async def test_local_server_logs_in_with_the_password_only() -> None:
+    """Bumper refuses the renewal from the account credentials: it is not tried, nor kept."""
+    stored = AccountCredentials(access_token="old", user_id="u")
+    auth = YeediAuthenticator(MagicMock(), "me", "hash", account_credentials=stored, password_only=True)
+    assert auth.account_credentials is None
+    kept = AsyncMock()
+    auth.subscribe_account_credentials(kept)
+    auth._set_account_credentials(AccountCredentials(access_token="new", user_id="u"))
+    assert auth.account_credentials is None
+    credentials = _credentials()
+    auth._auth_client.login = AsyncMock(return_value=credentials)
+    auth._auth_client.login_with_account = AsyncMock()
+    assert await auth.authenticate() is credentials
+    auth._auth_client.login.assert_awaited_once()
+    auth._auth_client.login_with_account.assert_not_awaited()
+    await auth.teardown()
+    kept.assert_not_called()
+
+
+async def test_cloud_still_renews_from_the_account_credentials() -> None:
+    stored = AccountCredentials(access_token="old", user_id="u")
+    auth = YeediAuthenticator(MagicMock(), "me", "hash", account_credentials=stored)
+    assert auth.account_credentials == stored
+    credentials = _credentials()
+    auth._auth_client.login = AsyncMock()
+    auth._auth_client.login_with_account = AsyncMock(return_value=credentials)
+    assert await auth.authenticate() is credentials
+    auth._auth_client.login_with_account.assert_awaited_once_with(stored)
+    auth._auth_client.login.assert_not_awaited()
+    fresh = AccountCredentials(access_token="new", user_id="u")
+    auth._set_account_credentials(fresh)
+    assert auth.account_credentials == fresh
+    await auth.teardown()

@@ -99,6 +99,7 @@ class YeediController:
                 else None
             ),
             robot_log=self.robot_log,
+            password_only=self._self_hosted,
         )
         self._unsubscribe_account_credentials = (
             self._authenticator.subscribe_account_credentials(

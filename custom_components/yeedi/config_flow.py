@@ -103,6 +103,7 @@ class YeediConfigFlow(ConfigFlow, domain=DOMAIN):
             ),
             user_input[CONF_USERNAME],
             md5(user_input[CONF_PASSWORD]),
+            password_only=rest_url(user_input) is not None,
         )
         return self._authenticator
 
