@@ -228,6 +228,20 @@ async def test_finished_job_still_reported_on_the_dock_is_stopped(monkeypatch) -
     assert device.commands == [("clean", CleanAction.STOP), ("area", CleanMode.SPOT_AREA, "2", 1)]
 
 
+async def test_robot_that_keeps_its_last_job_is_always_stopped_first(monkeypatch) -> None:
+    """Issue #9: docked, no job reported, and the vac 2 pro still redoes its last room."""
+    from custom_components.yeedi.commands import PlanSpotAreaV2
+
+    monkeypatch.setattr(vacuum_module, "_STOP_SETTLE_S", 0)
+    device, vac = _vacuum()
+    device.capabilities.clean.action.area = PlanSpotAreaV2
+    device.events.last[StateEvent] = StateEvent(State.DOCKED)
+    vac._job = CleanJobEvent(active=False)
+    await vac.async_clean_rooms([7])
+    assert device.commands[0] == ("clean", CleanAction.STOP)
+    assert isinstance(device.commands[1], PlanSpotAreaV2) and len(device.commands) == 2
+
+
 async def test_no_job_reported_starts_right_away() -> None:
     device, vac = _vacuum()
     device.events.last[StateEvent] = StateEvent(State.DOCKED)

@@ -34,7 +34,7 @@ import voluptuous as vol
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util import dt as dt_util, slugify
 
-from .commands import CleanJobEvent, as_sent, fallback_was_used
+from .commands import CleanJobEvent, PlanSpotAreaV2, as_sent, fallback_was_used
 from .const import DOMAIN, PROBLEM_CODES, RESUME_PAUSED_HOURS
 from .controller import YeediConfigEntry
 from .entity import YeediEntity
@@ -70,6 +70,7 @@ MIN_ZONE_SIDE_M = 1.0  # the robot does a thinner zone in one straight line
 # or zone cleaning; the new one is sent once the robot says it stopped, or after this.
 _STOP_WAIT_S = 3.0
 _STOP_POLL_S = 0.2
+_STOP_SETTLE_S = 1.0  # after a stop nothing confirms (no job was reported)
 _JOB_STATES = (State.CLEANING, State.PAUSED, State.RETURNING)
 
 
@@ -491,7 +492,19 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
             deadline = time.monotonic() + _STOP_WAIT_S
             while self._has_job() and time.monotonic() < deadline:
                 await asyncio.sleep(_STOP_POLL_S)
+        elif self._keeps_finished_job():
+            # The yeedi vac 2 pro, back on its dock after a finished room, reports no
+            # job and still starts that one again: asked room 7, it answered "ok" and
+            # reported cleaning room 0 (issue #9, firmware 1.7.8). Nothing tells it
+            # apart from a free robot, so it is always told to stop first.
+            _LOGGER.debug("Stopping before the new job (robot that keeps its last job)")
+            await self._clean_command(CleanAction.STOP)
+            await asyncio.sleep(_STOP_SETTLE_S)
         await self._send_start(command)
+
+    def _keeps_finished_job(self) -> bool:
+        """Is it a robot that starts its last job again (those sent ``clean_V2`` first)?"""
+        return self._capability.clean.action.area is PlanSpotAreaV2
 
     async def async_locate(self, **kwargs: Any) -> None:
         """Make the robot play a sound."""
