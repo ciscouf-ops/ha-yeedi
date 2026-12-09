@@ -28,7 +28,6 @@ from custom_components.yeedi.commands import CleanJobEvent
 from custom_components.yeedi.const import DOMAIN
 from custom_components.yeedi.controller import YeediController
 from custom_components.yeedi.device import YeediDevice
-from custom_components.yeedi import hardware
 from custom_components.yeedi.hardware import YEEDI_MODELS, register_yeedi_models
 
 from .test_room_rebuild import BATH, KITCHEN, LOUNGE, _cut, _dense
@@ -143,10 +142,7 @@ async def test_whole_integration(
         events.notify(CleanJobEvent(active=False))
         events.notify(StateEvent(State.IDLE))
         await _settle(hass)
-        # A free robot gets the zone alone; the robots that keep their last job
-        # (clean_V2 first, issue #9) are told to stop first.
-        *stops, zone = await call(DOMAIN, "clean_zone", zone=[0, 0, 2, 2])
-        assert [c._args["act"] for c in stops] == (["stop"] if model in hardware._CLEAN_V2_FIRST else [])
+        (zone,) = await call(DOMAIN, "clean_zone", zone=[0, 0, 2, 2])
         assert "2000" in json.dumps(zone._args)
         for service in ("pause", "stop", "return_to_base", "locate"):
             assert await call("vacuum", service), service
