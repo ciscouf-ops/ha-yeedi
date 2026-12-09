@@ -218,10 +218,20 @@ async def test_map_follows_the_job_the_robot_reports(hass, device) -> None:
     data.stop()
 
 
-async def test_old_working_report_on_the_dock_is_not_a_job() -> None:
+async def test_finished_job_still_reported_on_the_dock_is_stopped(monkeypatch) -> None:
+    """Issue #9: back on its dock after a room, the robot still reports that job."""
+    monkeypatch.setattr(vacuum_module, "_STOP_WAIT_S", 0.05)
     device, vac = _vacuum()
     device.events.last[StateEvent] = StateEvent(State.DOCKED)
     vac._job = CleanJobEvent(active=True, kind="spotArea", motion="working", rooms=(1,))
+    await vac.async_clean_rooms([2])
+    assert device.commands == [("clean", CleanAction.STOP), ("area", CleanMode.SPOT_AREA, "2", 1)]
+
+
+async def test_no_job_reported_starts_right_away() -> None:
+    device, vac = _vacuum()
+    device.events.last[StateEvent] = StateEvent(State.DOCKED)
+    vac._job = CleanJobEvent(active=False)
     await vac.async_clean_rooms([2])
     assert device.commands == [("area", CleanMode.SPOT_AREA, "2", 1)]
 

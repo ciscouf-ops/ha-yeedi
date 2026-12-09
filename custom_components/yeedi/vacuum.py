@@ -472,11 +472,10 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
         state = self._device.events.get_last_event(StateEvent)
         if state is not None and state.state in _JOB_STATES:
             return True
-        # Docked or idle with a job the robot still reports: a paused one. A job it
-        # reports as "working" while docked is an old report, not a job.
-        return (
-            self._job is not None and self._job.active and self._job.motion != "working"
-        )
+        # Docked or idle with a job the robot still reports, paused or not: a robot back
+        # on its dock after a finished job may keep reporting it as "working" and ignore
+        # the next start (issue #9, yeedi vac 2 pro). Stopping it costs one needless stop.
+        return self._job is not None and self._job.active
 
     async def _start_job(self, command: Any) -> None:
         """Start a room or zone cleaning as a new job.
