@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.15 (in progress)
+## 0.2.15
 
 ### Rooms and zones while the robot is paused (#9)
 - **Rooms or a zone picked while the robot is paused are now cleaned.** A robot sent back to its dock in the middle of a job keeps it paused, and deebot-client turned any start into a "resume" while paused, dropping the rooms: the robot carried on with its old job (one room asked, the two rooms of the job before cleaned). A room or zone cleaning is now always a new job: the robot's current job (cleaning, paused, or paused on its dock) is stopped first, then the new one starts. "Start" alone still resumes a paused job.
@@ -35,6 +35,18 @@
 - **The robot no longer moves in jerks on the map.** Each time one of its sensors changed (cleaned area, time, battery: every 15 seconds or so while it cleans) the card was drawn again and the robot jumped ahead to its last position, up to a metre from where it was gliding. It now carries on from where it is on screen. The glide also follows the pace of the positions (some robots report theirs every second, others are asked every three seconds) instead of a fixed 2.5 seconds.
 - **The line that shows where the robot points turns smoothly too**, by the shortest way, at the pace of the glide.
 - **The grey button reads "Starting…"** once a cleaning is asked, until the robot gets going. It read "Clean everything" whatever had been asked (rooms, a zone).
+- **The map shows what the robot really cleans**: the rooms (in their order) or the zone of its current job, as the robot reports them, also for a job started from the yeedi app or carried on after a pause. Before, it showed what the card had sent. The progress estimate follows the same rooms.
+- **Paused robot: picked rooms start a new job.** Once rooms are picked, the main button cleans them instead of "Resume", and the paused job's rooms are no longer drawn over the pick. A **stop** button, joined to "Resume", ends a paused job (the robot stays where it is).
+- **The button stays grey until the robot gets going.** After Clean, Resume, Pause, Stop or Dock, the main button is grey with a spinner until the robot reports the state it leads to (20 s at most). It used to turn back on as soon as the state changed, for instance while the robot left its dock, and read "Clean everything" again for a few seconds.
+- **x2 is now part of the Clean button** (its right end, dimmed while off, darker once on) instead of a separate grey pill.
+- **x2: the picked rooms or the zone cleaned twice.** The number of passes is sent as `count` on `clean_V2` robots, as the app does (deebot-client left it out), and in each `freeClean` pair.
+- **Water dimmed when the mop plate is not on the robot**, with "Mop not attached" under it (robots with a mop plate).
+- In zone mode, the Clear button is gone: a new rectangle replaces the old one, and Zone leaves zone mode.
+- **README screenshots redone** with the current card (battery, footer), and one of a paused robot. `tests/card/screenshots.cjs` makes them again.
+- **Before the first cleaning, the card says the map comes with it**: the robot only sends the room outlines while it cleans, so a new install showed an empty map with no explanation (#8).
+- **"Last cleaning" says it the way people do**: minutes, hours today, "yesterday", then days, weeks, months, instead of "40 hours ago".
+- **"Last cleaning" no longer jumps to "a few hours ago" without a cleaning.** When it reconnects, the robot sends the stats of its last cleaning again, and the end time moved to that moment. The same stats sent again are now ignored.
+- **Large rooms no longer lose a corner.** Yeedi robots send one point every 5 cm along the walls and cut each room at about 2048 characters, so a room more than about 10 m around stopped halfway and was closed with a diagonal across it (#5). The complete copy of the outline the robot also sends is used when there is one; otherwise the room is closed with a right angle, when that crosses none of its walls. A room cut too short to guess stays as it is.
 
 ### Self-hosted server (Bumper, experimental)
 - **The integration can use a local [Bumper](https://github.com/MVladislav/bumper) server instead of the yeedi cloud** (#10, thanks @letigre2389). The setup now starts with a choice: *yeedi cloud* or *Local server (Bumper, experimental)*; only the second asks for the REST and MQTT addresses, with the same option names as Home Assistant's Ecovacs integration. Only tested with a yeedi vac max (`04z443`). Nothing in the integration depends on the model: Bumper knows every yeedi class, and what differs from one robot to another (DNS, certificates, MQTT port) is set up in Bumper.
@@ -73,20 +85,6 @@
 ### New entities
 - **Cleaning ended** event: fires "finished" (back on its dock) or "stopped", with the rooms in the order they were cleaned, minutes, m², start and end. For a notification, trigger on its state.
 - **Mop attached** (diagnostic): the mop plate is on the robot, as reported by the robot.
-
-### Map card
-- **The map shows what the robot really cleans**: the rooms (in their order) or the zone of its current job, as the robot reports them, also for a job started from the yeedi app or carried on after a pause. Before, it showed what the card had sent. The progress estimate follows the same rooms.
-- **Paused robot: picked rooms start a new job.** Once rooms are picked, the main button cleans them instead of "Resume", and the paused job's rooms are no longer drawn over the pick. A **stop** button, joined to "Resume", ends a paused job (the robot stays where it is).
-- **The button stays grey until the robot gets going.** After Clean, Resume, Pause, Stop or Dock, the main button is grey with a spinner until the robot reports the state it leads to (20 s at most). It used to turn back on as soon as the state changed, for instance while the robot left its dock, and read "Clean everything" again for a few seconds.
-- **x2 is now part of the Clean button** (its right end, dimmed while off, darker once on) instead of a separate grey pill.
-- **x2: the picked rooms or the zone cleaned twice.** The number of passes is sent as `count` on `clean_V2` robots, as the app does (deebot-client left it out), and in each `freeClean` pair.
-- **Water dimmed when the mop plate is not on the robot**, with "Mop not attached" under it (robots with a mop plate).
-- In zone mode, the Clear button is gone: a new rectangle replaces the old one, and Zone leaves zone mode.
-- **README screenshots redone** with the current card (battery, footer), and one of a paused robot. `tests/card/screenshots.cjs` makes them again.
-- **Before the first cleaning, the card says the map comes with it**: the robot only sends the room outlines while it cleans, so a new install showed an empty map with no explanation (#8).
-- **"Last cleaning" says it the way people do**: minutes, hours today, "yesterday", then days, weeks, months, instead of "40 hours ago".
-- **"Last cleaning" no longer jumps to "a few hours ago" without a cleaning.** When it reconnects, the robot sends the stats of its last cleaning again, and the end time moved to that moment. The same stats sent again are now ignored.
-- **Large rooms no longer lose a corner.** Yeedi robots send one point every 5 cm along the walls and cut each room at about 2048 characters, so a room more than about 10 m around stopped halfway and was closed with a diagonal across it (#5). The complete copy of the outline the robot also sends is used when there is one; otherwise the room is closed with a right angle, when that crosses none of its walls. A room cut too short to guess stays as it is.
 
 ### Robots
 - **yeedi vac 2 pro** (`aaxesz`): map and room outlines checked by a user (#8).
