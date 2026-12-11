@@ -12,10 +12,11 @@ from collections.abc import Callable
 from dataclasses import asdict
 from functools import partial
 import logging
+from typing import Any
 
 from deebot_client.api_client import ApiClient
 from deebot_client.device import Device
-from deebot_client.events import FirmwareEvent, NetworkInfoEvent
+from deebot_client.events import FirmwareEvent, MultimapStateEvent, NetworkInfoEvent
 from deebot_client.exceptions import (
     DeebotError,
     DeviceVerificationRequiredError,
@@ -34,10 +35,17 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
-from homeassistant.helpers import aiohttp_client, device_registry as dr
+from homeassistant.helpers import (
+    aiohttp_client,
+    device_registry as dr,
+    issue_registry as ir,
+)
 
 from .auth import YeediAuthenticator, create_yeedi_rest_config
-from .const import CONF_ACCOUNT_CREDENTIALS, DOMAIN
+from .const import CONF_ACCOUNT_CREDENTIALS, CONF_SINGLE_MAP, DOMAIN
+from .device import YeediDevice
+from .robot_log import RobotLog
+from .selfhosted import mqtt_kwargs, rest_url
 from .hardware import experimental_device_info, register_yeedi_models
 from .map_data import YeediMapData
 from .suction import YeediSuction
@@ -45,6 +53,13 @@ from .suction import YeediSuction
 _LOGGER = logging.getLogger(__name__)
 
 type YeediConfigEntry = ConfigEntry[YeediController]
+
+ISSUES_URL = "https://github.com/ciscouf-ops/ha-yeedi/issues"
+
+
+def no_robot_issue_id(entry_id: str) -> str:
+    """Repair issue of a local server that lists no robot, one per config entry."""
+    return f"self_hosted_no_robot_{entry_id}"
 
 
 class YeediController:
@@ -58,17 +73,23 @@ class YeediController:
         self._devices: list[Device] = []
         self.map_data: dict[str, YeediMapData] = {}
         self.suction: dict[str, YeediSuction] = {}
+        # What the entities were built from (see ``_reload_key`` in ``__init__``).
+        self.reload_key: tuple[Any, ...] | None = None
         self._unsubscribe_device_events: list[Callable[[], None]] = []
         self._device_id = config[CONF_DEVICE_ID]
+        self._self_hosted = rest_url(config) is not None
         country = config[CONF_COUNTRY]
 
         register_yeedi_models()
 
+        # The last exchanges with each robot, for the diagnostics.
+        self.robot_log = RobotLog()
         self._authenticator = YeediAuthenticator(
             create_yeedi_rest_config(
                 aiohttp_client.async_get_clientsession(hass),
                 device_id=self._device_id,
                 alpha_2_country=country,
+                override_rest_url=rest_url(config),
             ),
             config[CONF_USERNAME],
             md5(config[CONF_PASSWORD]),
@@ -77,6 +98,8 @@ class YeediController:
                 if (account := config.get(CONF_ACCOUNT_CREDENTIALS))
                 else None
             ),
+            robot_log=self.robot_log,
+            password_only=self._self_hosted,
         )
         self._unsubscribe_account_credentials = (
             self._authenticator.subscribe_account_credentials(
@@ -85,7 +108,10 @@ class YeediController:
         )
         self._api_client = ApiClient(self._authenticator)
         self._mqtt_config_fn = partial(
-            create_mqtt_config, device_id=self._device_id, country=country
+            create_mqtt_config,
+            device_id=self._device_id,
+            country=country,
+            **mqtt_kwargs(config),
         )
         self._mqtt_client: MqttClient | None = None
 
@@ -98,6 +124,31 @@ class YeediController:
             experimental = [
                 d for d in devices.not_supported if d.get("company") == "eco-ng"
             ]
+            # Settings > Repairs: a model in experimental mode, until it is known.
+            for info in devices.mqtt:
+                ir.async_delete_issue(
+                    self._hass, DOMAIN, f"experimental_model_{info.api.get('class')}"
+                )
+            for device_config in experimental:
+                class_ = str(device_config.get("class"))
+                ir.async_create_issue(
+                    self._hass,
+                    DOMAIN,
+                    f"experimental_model_{class_}",
+                    is_fixable=False,
+                    learn_more_url=ISSUES_URL,
+                    severity=ir.IssueSeverity.WARNING,
+                    translation_key="experimental_model",
+                    translation_placeholders={
+                        "model": class_,
+                        "name": str(
+                            device_config.get("nick")
+                            or device_config.get("deviceName")
+                            or class_
+                        ),
+                        "url": ISSUES_URL,
+                    },
+                )
             for device_config in experimental:
                 _LOGGER.warning(
                     "Robot %s (class %s) is not known yet: it is set up in experimental"
@@ -113,7 +164,10 @@ class YeediController:
             ]
             if mqtt_infos:
                 mqtt = await self._get_mqtt_client()
-                mqtt_devices = [Device(info, self._authenticator) for info in mqtt_infos]
+                mqtt_devices = [
+                    YeediDevice(info, self._authenticator, self.robot_log)
+                    for info in mqtt_infos
+                ]
                 async with asyncio.TaskGroup() as tg:
 
                     async def _init(device: Device) -> None:
@@ -143,6 +197,29 @@ class YeediController:
                     raise ConfigEntryNotReady(
                         translation_domain=DOMAIN, translation_key="setup_error"
                     )
+
+            no_robot = not mqtt_infos and not devices.xmpp and not devices.not_supported
+            issue_id = no_robot_issue_id(self._entry.entry_id)
+            if no_robot and self._self_hosted:
+                _LOGGER.warning(
+                    "The local server lists no robot. A robot shows up there once it"
+                    " has connected to it: check that its DNS points to the server and"
+                    " that it accepts the server's certificates (see the README,"
+                    " Self-hosted server). Then reload the integration."
+                )
+                ir.async_create_issue(
+                    self._hass,
+                    DOMAIN,
+                    issue_id,
+                    is_fixable=False,
+                    severity=ir.IssueSeverity.WARNING,
+                    translation_key="self_hosted_no_robot",
+                    translation_placeholders={"server": str(rest_url(self._entry.data))},
+                )
+            else:
+                ir.async_delete_issue(self._hass, DOMAIN, issue_id)
+                if no_robot:
+                    _LOGGER.warning("No robot found in the yeedi account")
 
             for device_config in devices.xmpp + [
                 d for d in devices.not_supported if d not in experimental
@@ -230,3 +307,45 @@ class YeediController:
     def devices(self) -> list[Device]:
         """Return the connected robots."""
         return self._devices
+
+    def has_multi_map(self, device: Device) -> bool:
+        """Can this robot keep several maps? Its model says so and it never said no."""
+        map_caps = device.capabilities.map
+        return (
+            map_caps is not None
+            and map_caps.multi_state is not None
+            and device.device_info["did"] not in self._entry.data.get(CONF_SINGLE_MAP, [])
+        )
+
+    async def async_detect_single_map(self, delay: float = 60.0) -> None:
+        """Find the robots that do not answer ``getMultiMapState`` and remember them.
+
+        The model table cannot know every robot and firmware: a robot that leaves this
+        command without an answer while it answers another one right after keeps a
+        single map. Its id is stored in the entry, which reloads it without the
+        "several maps" switch and the "active map" select. A robot that answers
+        nothing at all (off, out of reach) is left as it is and asked at the next start.
+        """
+        await asyncio.sleep(delay)
+        found: list[str] = []
+        for device in self._devices:
+            if not self.has_multi_map(device):
+                continue
+            multi_state = device.capabilities.map.multi_state
+            if device.events.get_last_event(MultimapStateEvent) is not None:
+                continue  # it answered already
+            if await device.execute_command(multi_state.get[0]):
+                continue
+            if await device.execute_command(device.capabilities.battery.get[0]):
+                _LOGGER.info(
+                    "Robot %s does not answer getMultiMapState: it keeps a single map,"
+                    " its multi-map entities are removed",
+                    device.device_info.get("nick") or device.device_info.get("name"),
+                )
+                found.append(device.device_info["did"])
+        if found:
+            known = self._entry.data.get(CONF_SINGLE_MAP, [])
+            self._hass.config_entries.async_update_entry(
+                self._entry,
+                data={**self._entry.data, CONF_SINGLE_MAP: sorted({*known, *found})},
+            )

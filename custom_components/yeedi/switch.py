@@ -118,8 +118,15 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up the switches."""
+    controller = entry.runtime_data
     async_add_entities(
-        get_supported_entities(entry.runtime_data.devices, YeediSwitch, ENTITY_DESCRIPTIONS)
+        entity
+        for entity in get_supported_entities(
+            controller.devices, YeediSwitch, ENTITY_DESCRIPTIONS
+        )
+        # Not on a robot found to keep a single map (it does not answer the command).
+        if entity.entity_description.key != "multi_map"
+        or controller.has_multi_map(entity._device)  # noqa: SLF001
     )
 
 

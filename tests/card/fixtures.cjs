@@ -26,6 +26,19 @@ module.exports = {
     }),
     data: map(),
   },
+  // The same robot just after it refused to start (dustbin not in place).
+  vac_max_refused: {
+    entities: (() => { const e = base('docked', {}); e['vacuum.robot'].attributes.start_refused = { problem: 'no_dustbin', code: 110, at: new Date().toISOString() }; return e; })(),
+    data: map(),
+  },
+  // The same robot with the floor and walls of its map (a 2 x 2 picture: floor,
+  // wall / carpet, nothing), as the websocket command sends them once.
+  vac_max_floor: {
+    entities: base('docked', {
+      'select.robot_water': { key: 'water_amount', state: 'low', attributes: { options: ['low', 'medium', 'high', 'ultrahigh'] } },
+    }),
+    data: map({ image_key: 'k1', image: { x: 0, y: 4000, w: 2, h: 2, px: 50, rle: Buffer.from([1, 1, 2, 1, 3, 1, 0, 1]).toString('base64'), key: 'k1' } }),
+  },
   vac_station: {
     entities: base('cleaning', {
       'button.robot_empty': { key: 'station_empty_dustbin', state: 'unknown' },
@@ -56,6 +69,29 @@ module.exports = {
       'sensor.robot_mop_pad': { key: 'lifespan_round_mop', state: '80', attributes: { unit_of_measurement: '%' } },
     }),
     data: map(),
+  },
+  // Mop plate not on the robot: the water setting is dimmed.
+  vac_max_no_mop: {
+    entities: base('docked', {
+      'select.robot_water': { key: 'water_amount', state: 'low', attributes: { options: ['low', 'medium', 'high', 'ultrahigh'] } },
+      'binary_sensor.robot_mop': { key: 'water_mop_attached', state: 'off' },
+    }),
+    data: map(),
+  },
+  // Paused on a job of two rooms that the robot reports (issue #9).
+  vac2_paused: {
+    entities: base('paused', {}),
+    data: map({ state: 'paused', job: { kind: 'spotArea', rooms: [1, 3], zones: [], paused: true } }),
+  },
+  // Sent back to its dock in the middle of a job: docked, the job still paused.
+  vac2_docked_paused: {
+    entities: base('docked', {}),
+    data: map({ state: 'docked', job: { kind: 'spotArea', rooms: [1, 3], zones: [], paused: true } }),
+  },
+  // The same, paused 7 hours ago: the card still offers Resume and stop.
+  vac2_docked_old_pause: {
+    entities: base('docked', {}),
+    data: map({ state: 'docked', job: { kind: 'spotArea', rooms: [1, 3], zones: [], paused: true, paused_since: Date.now() / 1000 - 7 * 3600 } }),
   },
   hybrid: {
     entities: base('docked', {}),

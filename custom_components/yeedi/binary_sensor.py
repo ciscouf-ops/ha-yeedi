@@ -1,4 +1,4 @@
-"""Binary sensors for Yeedi robots: water tanks of a mop-washing station."""
+"""Binary sensors for Yeedi robots: water tanks of a mop-washing station, mop attached."""
 
 from __future__ import annotations
 
@@ -7,12 +7,14 @@ from dataclasses import dataclass
 from deebot_client.capabilities import Capabilities, CapabilityEvent
 from deebot_client.commands import StationAction
 from deebot_client.events import ErrorEvent
+from deebot_client.events.water_info import MopAttachedEvent
 
 from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass,
     BinarySensorEntity,
     BinarySensorEntityDescription,
 )
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -61,17 +63,45 @@ ENTITY_DESCRIPTIONS: tuple[YeediErrorBinarySensorEntityDescription, ...] = (
 )
 
 
+# The mop plate is on the robot (getWaterInfo "enable"), as in Home Assistant's Ecovacs
+# integration. The map card dims the water setting while it is off.
+MOP_ATTACHED = YeediCapabilityEntityDescription(
+    key="water_mop_attached",
+    translation_key="water_mop_attached",
+    capability_fn=lambda caps: caps.water.mop_attached if caps.water else None,
+    entity_category=EntityCategory.DIAGNOSTIC,
+)
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: YeediConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up the binary sensors."""
+    devices = entry.runtime_data.devices
     async_add_entities(
-        get_supported_entities(
-            entry.runtime_data.devices, YeediErrorBinarySensor, ENTITY_DESCRIPTIONS
-        )
+        [
+            *get_supported_entities(devices, YeediErrorBinarySensor, ENTITY_DESCRIPTIONS),
+            *get_supported_entities(devices, YeediMopAttachedBinarySensor, (MOP_ATTACHED,)),
+        ]
     )
+
+
+class YeediMopAttachedBinarySensor(
+    YeediDescriptionEntity[CapabilityEvent], BinarySensorEntity
+):
+    """On while the mop plate is on the robot."""
+
+    async def async_added_to_hass(self) -> None:
+        """Follow the water info."""
+        await super().async_added_to_hass()
+
+        async def on_event(event: MopAttachedEvent) -> None:
+            self._attr_is_on = event.value
+            self.async_write_ha_state()
+
+        self._subscribe(self._capability.event, on_event)
 
 
 class YeediErrorBinarySensor(

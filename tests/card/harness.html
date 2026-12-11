@@ -27,7 +27,7 @@ window.hass = {
   states, entities, locale: { language: 'en' }, language: 'en',
   callService: (domain, service, data) => window.calls.push([domain, service, data]),
   callWS: async () => ({}),
-  connection: { subscribeMessage: async (cb) => { setTimeout(() => cb(f.data), 5); return () => {}; } },
+  connection: { subscribeMessage: async (cb) => { window.push = cb; setTimeout(() => cb(f.data), 5); return () => {}; } },
 };
 const card = document.createElement('yeedi-map-card');
 card.setConfig(Object.assign({ entity: 'vacuum.robot' }, window.CONFIG || {}));

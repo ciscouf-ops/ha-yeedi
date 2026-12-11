@@ -22,6 +22,15 @@ class FakeEventBus:
     def __init__(self) -> None:
         self.handlers = defaultdict(list)
         self.refreshed: list[type] = []
+        self.last: dict[type, object] = {}
+        self.notified: list = []
+
+    def get_last_event(self, event_type):
+        return self.last.get(event_type)
+
+    def notify(self, event, **_kwargs) -> None:
+        self.last[type(event)] = event
+        self.notified.append(event)
 
     def subscribe(self, event_type, handler):
         self.handlers[event_type].append(handler)
@@ -35,6 +44,7 @@ class FakeEventBus:
         self.refreshed.append(event_type)
 
     async def emit(self, event) -> None:
+        self.last[type(event)] = event
         for handler in list(self.handlers[type(event)]):
             await handler(event)
 

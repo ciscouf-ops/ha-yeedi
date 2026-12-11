@@ -3,11 +3,45 @@
     "step": {
       "user": {
         "title": "yeedi account",
+        "description": "How does your robot connect?",
+        "menu_options": {
+          "cloud": "yeedi cloud (recommended)",
+          "self_hosted": "Local server (Bumper, experimental)"
+        }
+      },
+      "cloud": {
+        "title": "yeedi account",
         "description": "Enter the account you use in the yeedi app.",
         "data": {
           "username": "E-mail",
           "password": "Password",
           "country": "Country"
+        }
+      },
+      "self_hosted": {
+        "title": "Local server (Bumper)",
+        "description": "Experimental, only tested with a yeedi vac max. The robot must already show up in Bumper's web page (port 8007). Newer robots may refuse a local server. The e-mail and password may stay empty.",
+        "data": {
+          "username": "E-mail",
+          "password": "Password",
+          "country": "Country",
+          "override_rest_url": "Self-hosted REST address",
+          "override_mqtt_url": "Self-hosted MQTT address",
+          "verify_mqtt_certificate": "Verify the MQTT server certificate"
+        },
+        "data_description": {
+          "username": "Optional: Bumper accepts any account. Leave empty to use a placeholder.",
+          "password": "Optional, like the e-mail.",
+          "override_rest_url": "Only for a local server such as Bumper, e.g. http://192.168.1.10:8007.",
+          "override_mqtt_url": "Only for a local server such as Bumper, e.g. mqtts://192.168.1.10:8883.",
+          "verify_mqtt_certificate": "Turn off for Bumper, which signs its certificate with its own certificate authority."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sign in again",
+        "description": "Enter the password of {username} again.",
+        "data": {
+          "password": "Password"
         }
       },
       "device_verification": {
@@ -16,17 +50,28 @@
         "data": {
           "verification_code": "Verification code"
         }
+      },
+      "reconfigure": {
+        "title": "Change the connection",
+        "description": "Switch between the yeedi cloud and a local server. The robot and its entities stay the same.",
+        "menu_options": {
+          "cloud": "yeedi cloud (recommended)",
+          "self_hosted": "Local server (Bumper, experimental)"
+        }
       }
     },
     "error": {
       "cannot_connect": "Failed to connect",
       "invalid_auth": "Invalid authentication",
       "invalid_verification_code": "Invalid verification code",
-      "unknown": "Unexpected error"
+      "unknown": "Unexpected error",
+      "invalid_url": "The self-hosted address is not valid. Use a full address, e.g. http://192.168.1.10:8007 or mqtts://192.168.1.10:8883.",
+      "no_robot": "The local server lists no robot. The robot must connect to it first: check its DNS and the certificates (README, Self-hosted server), restart the robot, then try again."
     },
     "abort": {
       "already_configured": "Account is already configured",
-      "reauth_successful": "Re-authentication was successful"
+      "reauth_successful": "Re-authentication was successful",
+      "reconfigure_successful": "The connection was changed"
     }
   },
   "entity": {
@@ -36,6 +81,9 @@
       },
       "dirty_water_full": {
         "name": "Dirty water tank full"
+      },
+      "water_mop_attached": {
+        "name": "Mop attached"
       }
     },
     "select": {
@@ -115,6 +163,18 @@
       },
       "lifespan_round_mop": {
         "name": "Mop pad lifespan"
+      },
+      "lifespan_cleaning_solution": {
+        "name": "Cleaning solution lifespan"
+      },
+      "lifespan_mop_washing_tray": {
+        "name": "Mop washing tray lifespan"
+      },
+      "lifespan_strainer": {
+        "name": "Strainer lifespan"
+      },
+      "lifespan_unit_care": {
+        "name": "Station maintenance"
       },
       "current_room": {
         "name": "Current room"
@@ -238,6 +298,18 @@
       "reset_lifespan_round_mop": {
         "name": "Reset mop pad lifespan"
       },
+      "reset_lifespan_cleaning_solution": {
+        "name": "Reset cleaning solution lifespan"
+      },
+      "reset_lifespan_mop_washing_tray": {
+        "name": "Reset mop washing tray lifespan"
+      },
+      "reset_lifespan_strainer": {
+        "name": "Reset strainer lifespan"
+      },
+      "reset_lifespan_unit_care": {
+        "name": "Reset station maintenance"
+      },
       "station_wash_mop": {
         "name": "Wash the mop"
       },
@@ -298,6 +370,19 @@
       },
       "mop_auto_wash_frequency": {
         "name": "Mop wash interval"
+      }
+    },
+    "event": {
+      "cleaning": {
+        "name": "Cleaning ended",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "finished": "Finished",
+              "stopped": "Stopped"
+            }
+          }
+        }
       }
     }
   },
@@ -366,6 +451,20 @@
           "station": "Auto-empty station"
         }
       }
+    }
+  },
+  "issues": {
+    "experimental_model": {
+      "title": "Unknown yeedi model: {model}",
+      "description": "{name} (class {model}) is not known to the integration yet. It runs in experimental mode, so some entities may stay unavailable. Please open an issue at {url} with its model name and the diagnostics of the integration, so it can be added."
+    },
+    "self_hosted_no_robot": {
+      "title": "The local server lists no robot",
+      "description": "The server at {server} lists no robot. A robot shows up there once it has connected to it: check that its DNS points to the server and that it accepts the server's certificates (README, Self-hosted server). Then reload the integration."
+    },
+    "consumable_low": {
+      "title": "{robot}: {component} at {percent} %",
+      "description": "The robot reports {percent} % left for this part. Replace or clean it, then press its reset button (on the robot's device page, or in the yeedi app) so that its counter starts again. This notice then goes away."
     }
   }
 }

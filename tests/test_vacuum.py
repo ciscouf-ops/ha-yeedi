@@ -148,3 +148,185 @@ async def test_alert_while_docked_is_not_an_error() -> None:
     await emit(error_event, ErrorEvent(0, "NoError"))
     await emit(state_event, StateEvent(State.ERROR))
     assert vac.activity == VacuumActivity.ERROR
+
+
+async def test_start_refused_by_the_robot_is_kept() -> None:
+    """An error right after a start (no dustbin) is the robot's refusal: kept, and an event."""
+    from unittest.mock import AsyncMock
+
+    from deebot_client.events import ErrorEvent, StateEvent
+    from deebot_client.models import State
+    from homeassistant.components.vacuum import VacuumActivity
+
+    device, vac = _vacuum()
+    vac.async_get_last_state = AsyncMock(return_value=None)
+    vac._capability.map = None
+    vac.entity_id = "vacuum.robot"
+    await vac.async_added_to_hass()
+    error_event = vac._capability.error.event
+
+    async def emit(event_type, event) -> None:
+        for handler in list(device.events.handlers[event_type]):
+            await handler(event)
+
+    # What recent robots report through the same event without it being a problem
+    # ("position updated") is neither an error nor a refusal, even right after a start.
+    await vac.async_start()
+    await emit(error_event, ErrorEvent(1071, "Position updated"))
+    assert vac.extra_state_attributes["start_refused"] is None
+    assert vac.extra_state_attributes["error"] is None
+    assert vac.activity != VacuumActivity.ERROR
+    vac.hass.bus.async_fire.assert_not_called()
+    vac._start_asked = None
+
+    # An error with no start before it is only an error.
+    await emit(error_event, ErrorEvent(110, "NoDustBox"))
+    assert vac.extra_state_attributes["start_refused"] is None
+    vac.hass.bus.async_fire.assert_not_called()
+    await emit(error_event, ErrorEvent(0, "NoError"))
+
+    await vac.async_start()
+    await emit(error_event, ErrorEvent(110, "NoDustBox"))
+    refused = vac.extra_state_attributes["start_refused"]
+    assert (refused["problem"], refused["code"]) == ("no_dustbin", 110)
+    name, data = vac.hass.bus.async_fire.call_args.args
+    assert name == "yeedi_start_refused"
+    assert (data["entity_id"], data["problem"]) == ("vacuum.robot", "no_dustbin")
+    # The error goes away within a second: the reason stays...
+    await emit(error_event, ErrorEvent(0, "NoError"))
+    assert vac.extra_state_attributes["start_refused"]["problem"] == "no_dustbin"
+    # ...until the next start is sent, or the robot starts.
+    await vac.async_start()
+    assert vac.extra_state_attributes["start_refused"] is None
+    await emit(error_event, ErrorEvent(110, "NoDustBox"))
+    assert vac.extra_state_attributes["start_refused"] is not None
+    await emit(vac._capability.state.event, StateEvent(State.CLEANING))
+    assert vac.extra_state_attributes["start_refused"] is None
+
+
+async def test_start_accepted_then_ignored_is_sent_the_other_way(monkeypatch) -> None:
+    """A robot that answers "ok" and stays on its dock gets the start the other way, once."""
+    import asyncio
+    from unittest.mock import AsyncMock
+
+    from deebot_client.events import ErrorEvent, StateEvent
+    from deebot_client.models import State
+    from homeassistant.components.vacuum import VacuumActivity
+
+    from custom_components.yeedi import vacuum as vacuum_module
+
+    monkeypatch.setattr(vacuum_module, "_IGNORED_AFTER_S", 0.02)
+    monkeypatch.setattr(vacuum_module, "_IGNORED_GRACE_S", 0.02)
+
+    class Start:
+        NAME = "clean"
+
+        def _fallback(self):
+            return other
+
+    class Other:
+        NAME = "clean_V2"
+
+    start, other = Start(), Other()
+
+    async def setup():
+        device, vac = _vacuum()
+        vac.async_get_last_state = AsyncMock(return_value=None)
+        vac._capability.map = None
+        vac._capability.clean.action.command = lambda action: start
+        vac.entity_id = "vacuum.robot"
+
+        async def execute(command):
+            device.commands.append(command)
+            return {"ret": "ok"}
+
+        device.execute_command = execute
+        await vac.async_added_to_hass()
+        state_event = vac._capability.state.event
+
+        async def emit(event_type, event) -> None:
+            for handler in list(device.events.handlers[event_type]):
+                await handler(event)
+
+        await emit(state_event, StateEvent(State.DOCKED))
+        return device, vac, lambda event: emit(type(event) if not isinstance(event, StateEvent) else state_event, event)
+
+    # Ignored: asked where it stands, then the other way; it starts, and that is kept.
+    device, vac, emit = await setup()
+    await vac.async_start()
+    await asyncio.sleep(0.03)
+    assert device.commands == [start] and device.events.refreshed  # asked first
+    await asyncio.sleep(0.03)
+    assert device.commands == [start, other]
+    await emit(StateEvent(State.CLEANING))
+    await asyncio.sleep(0.04)
+    assert vac._other_way
+    await emit(StateEvent(State.DOCKED))
+    await vac.async_start()
+    assert device.commands[-1] is other  # the other way first from now on
+    await asyncio.sleep(0.08)
+    assert device.commands == [start, other, other]  # and nothing to try after it
+
+    # It starts: nothing more is sent.
+    device, vac, emit = await setup()
+    await vac.async_start()
+    await emit(StateEvent(State.CLEANING))
+    await asyncio.sleep(0.08)
+    assert device.commands == [start] and not vac._other_way
+
+    # It refuses (no dustbin): not ignored, nothing more is sent.
+    device, vac, emit = await setup()
+    await vac.async_start()
+    error_event = vac._capability.error.event
+    for handler in list(device.events.handlers[error_event]):
+        await handler(ErrorEvent(110, "NoDustBox"))
+    for handler in list(device.events.handlers[error_event]):
+        await handler(ErrorEvent(0, "NoError"))
+    await emit(StateEvent(State.DOCKED))
+    await asyncio.sleep(0.08)
+    assert device.commands == [start]
+    assert vac.activity == VacuumActivity.DOCKED
+
+    # Stopped by the user in the meantime: the check is dropped.
+    device, vac, emit = await setup()
+    await vac.async_start()
+    await vac.async_return_to_base()
+    await asyncio.sleep(0.08)
+    assert other not in device.commands
+
+    # The robot answered that it does not know the command: its fallback has just been
+    # sent by the command itself, nothing more to try.
+    device, vac, emit = await setup()
+
+    async def unknown(command):
+        device.commands.append(command)
+        return {"ret": "ok", "resp": {"body": {"code": 20003, "msg": "rcp not support"}}}
+
+    device.execute_command = unknown
+    await vac.async_start()
+    await asyncio.sleep(0.08)
+    assert device.commands == [start]
+
+    # The robot did not get the command (out of reach): nothing to send again.
+    device, vac, emit = await setup()
+
+    async def lost(command):
+        device.commands.append(command)
+        return {}
+
+    device.execute_command = lost
+    await vac.async_start()
+    await asyncio.sleep(0.08)
+    assert device.commands == [start]
+
+
+def test_send_command_passes_are_one_or_two() -> None:
+    """``vacuum.send_command`` takes free values: the passes stay 1 or 2, as the actions."""
+    from custom_components.yeedi.vacuum import _passes
+
+    assert _passes({}) == 1
+    assert _passes({"cleanings": "2"}) == 2
+    assert _passes({"cleanings": 5}) == 2
+    assert _passes({"cleanings": 0}) == 1
+    assert _passes({"cleanings": "twice"}) == 1
+    assert _passes({"cleanings": None}) == 1

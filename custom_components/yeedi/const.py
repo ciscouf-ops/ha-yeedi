@@ -7,6 +7,15 @@ MANUFACTURER = "yeedi"
 
 CONF_ACCOUNT_CREDENTIALS = "account_credentials"
 
+# Self-hosted server (Bumper); same names as the Home Assistant Ecovacs integration.
+CONF_OVERRIDE_REST_URL = "override_rest_url"
+CONF_OVERRIDE_MQTT_URL = "override_mqtt_url"
+CONF_VERIFY_MQTT_CERTIFICATE = "verify_mqtt_certificate"
+SELF_HOSTED_KEYS = (CONF_OVERRIDE_REST_URL, CONF_OVERRIDE_MQTT_URL, CONF_VERIFY_MQTT_CERTIFICATE)
+# Bumper accepts any account (a password of six characters or more): used when left empty.
+LOCAL_USERNAME = "bumper@local.lan"
+LOCAL_PASSWORD = "bumper"
+
 # Only the components a robot reports get entities (``life_span.types`` of its sheet).
 SUPPORTED_LIFESPANS = (
     LifeSpan.BRUSH,
@@ -14,9 +23,23 @@ SUPPORTED_LIFESPANS = (
     LifeSpan.SIDE_BRUSH,
     LifeSpan.DUST_BAG,
     LifeSpan.ROUND_MOP,
+    # Station parts (M12 Pro+, M16 Infinity...).
+    LifeSpan.CLEANING_SOLUTION,
+    LifeSpan.MOP_WASHING_TRAY,
+    LifeSpan.STRAINER,
+    LifeSpan.UNIT_CARE,
 )
 
+# A consumable at this percentage or less gets a notice in Settings > Repairs.
+CONSUMABLE_LOW_PERCENT = 5
+
+# A job the robot keeps paused on its dock is carried on by "Start" for this long;
+# after that, "Start" is a new full cleaning (the old job is stopped first).
+RESUME_PAUSED_HOURS = 6
+
 # Options
+# Robots found to keep a single map (they do not answer getMultiMapState): their ids.
+CONF_SINGLE_MAP = "single_map"
 CONF_STATION = "station"  # the robot has an auto-empty station (optional on some models)
 # Robot error codes (deebot-client ERROR_CODES) grouped into what the user has to do.
 PROBLEM_CODES: dict[int, str] = {

@@ -3,11 +3,45 @@
     "step": {
       "user": {
         "title": "yeedi-account",
+        "description": "Hoe maakt de robot verbinding?",
+        "menu_options": {
+          "cloud": "yeedi-cloud (aanbevolen)",
+          "self_hosted": "Lokale server (Bumper, experimenteel)"
+        }
+      },
+      "cloud": {
+        "title": "yeedi-account",
         "description": "Voer het account in dat je in de yeedi-app gebruikt.",
         "data": {
           "username": "E-mail",
           "password": "Wachtwoord",
           "country": "Land"
+        }
+      },
+      "self_hosted": {
+        "title": "Lokale server (Bumper)",
+        "description": "Experimenteel, alleen getest met een yeedi vac max. De robot moet al op de webpagina van Bumper staan (poort 8007). Nieuwere robots kunnen een lokale server weigeren. E-mail en wachtwoord mogen leeg blijven.",
+        "data": {
+          "username": "E-mail",
+          "password": "Wachtwoord",
+          "country": "Land",
+          "override_rest_url": "Eigen REST-adres",
+          "override_mqtt_url": "Eigen MQTT-adres",
+          "verify_mqtt_certificate": "Certificaat van de MQTT-server controleren"
+        },
+        "data_description": {
+          "username": "Optioneel: Bumper accepteert elk account. Leeg laten voor een tijdelijk account.",
+          "password": "Optioneel, net als het e-mailadres.",
+          "override_rest_url": "Alleen voor een lokale server zoals Bumper, bijv. http://192.168.1.10:8007.",
+          "override_mqtt_url": "Alleen voor een lokale server zoals Bumper, bijv. mqtts://192.168.1.10:8883.",
+          "verify_mqtt_certificate": "Uitzetten voor Bumper, dat zijn certificaat met een eigen certificaatautoriteit ondertekent."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Opnieuw aanmelden",
+        "description": "Voer het wachtwoord van {username} opnieuw in.",
+        "data": {
+          "password": "Wachtwoord"
         }
       },
       "device_verification": {
@@ -16,17 +50,28 @@
         "data": {
           "verification_code": "Verificatiecode"
         }
+      },
+      "reconfigure": {
+        "title": "Verbinding wijzigen",
+        "description": "Wissel tussen de yeedi-cloud en een lokale server. De robot en zijn entiteiten blijven hetzelfde.",
+        "menu_options": {
+          "cloud": "yeedi-cloud (aanbevolen)",
+          "self_hosted": "Lokale server (Bumper, experimenteel)"
+        }
       }
     },
     "error": {
       "cannot_connect": "Verbinden mislukt",
       "invalid_auth": "Ongeldige authenticatie",
       "invalid_verification_code": "Ongeldige verificatiecode",
-      "unknown": "Onverwachte fout"
+      "unknown": "Onverwachte fout",
+      "invalid_url": "Het eigen serveradres is ongeldig. Gebruik een volledig adres, bijv. http://192.168.1.10:8007 of mqtts://192.168.1.10:8883.",
+      "no_robot": "De lokale server toont geen robot. De robot moet er eerst verbinding mee maken: controleer zijn DNS en de certificaten (README, Self-hosted server), herstart de robot en probeer het opnieuw."
     },
     "abort": {
       "already_configured": "Account is al geconfigureerd",
-      "reauth_successful": "Opnieuw aanmelden gelukt"
+      "reauth_successful": "Opnieuw aanmelden gelukt",
+      "reconfigure_successful": "De verbinding is gewijzigd"
     }
   },
   "entity": {
@@ -36,6 +81,9 @@
       },
       "dirty_water_full": {
         "name": "Vuilwatertank vol"
+      },
+      "water_mop_attached": {
+        "name": "Dweil bevestigd"
       }
     },
     "select": {
@@ -115,6 +163,18 @@
       },
       "lifespan_round_mop": {
         "name": "Levensduur moppad"
+      },
+      "lifespan_cleaning_solution": {
+        "name": "Levensduur reinigingsmiddel"
+      },
+      "lifespan_mop_washing_tray": {
+        "name": "Levensduur mopwasbak"
+      },
+      "lifespan_strainer": {
+        "name": "Levensduur zeef"
+      },
+      "lifespan_unit_care": {
+        "name": "Onderhoud station"
       },
       "current_room": {
         "name": "Huidige kamer"
@@ -238,6 +298,18 @@
       "reset_lifespan_round_mop": {
         "name": "Levensduur moppad resetten"
       },
+      "reset_lifespan_cleaning_solution": {
+        "name": "Levensduur reinigingsmiddel resetten"
+      },
+      "reset_lifespan_mop_washing_tray": {
+        "name": "Levensduur mopwasbak resetten"
+      },
+      "reset_lifespan_strainer": {
+        "name": "Levensduur zeef resetten"
+      },
+      "reset_lifespan_unit_care": {
+        "name": "Onderhoud station resetten"
+      },
       "station_wash_mop": {
         "name": "Dweil wassen"
       },
@@ -298,6 +370,19 @@
       },
       "mop_auto_wash_frequency": {
         "name": "Interval dweil wassen"
+      }
+    },
+    "event": {
+      "cleaning": {
+        "name": "Schoonmaak afgelopen",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "finished": "Voltooid",
+              "stopped": "Onderbroken"
+            }
+          }
+        }
       }
     }
   },
@@ -366,6 +451,20 @@
           "station": "Station met automatisch legen"
         }
       }
+    }
+  },
+  "issues": {
+    "experimental_model": {
+      "title": "Onbekend yeedi-model: {model}",
+      "description": "{name} (klasse {model}) is nog niet bekend bij de integratie. Hij werkt in experimentele modus, dus sommige entiteiten kunnen niet beschikbaar blijven. Open een issue op {url} met de modelnaam en de diagnostiek van de integratie, zodat hij kan worden toegevoegd."
+    },
+    "self_hosted_no_robot": {
+      "title": "De lokale server toont geen robot",
+      "description": "De server {server} toont geen robot. Een robot verschijnt daar pas als hij ermee verbonden is: controleer dat zijn DNS naar de server wijst en dat hij de certificaten van de server accepteert (README, Self-hosted server). Herlaad daarna de integratie."
+    },
+    "consumable_low": {
+      "title": "{robot}: {component} op {percent} %",
+      "description": "De robot meldt dat er nog {percent} % over is voor dit onderdeel. Vervang of reinig het en druk daarna op de bijbehorende resetknop (apparaatpagina van de robot of de yeedi-app) zodat de teller opnieuw begint. Deze melding verdwijnt dan."
     }
   }
 }

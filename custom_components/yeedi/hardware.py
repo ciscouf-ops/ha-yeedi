@@ -55,7 +55,6 @@ from deebot_client.commands.json.life_span import GetLifeSpan, ResetLifeSpan
 from deebot_client.commands.json.map import (
     GetMajorMap,
     GetMapSet,
-    GetMapTrace,
     GetMinorMap,
     SetMajorMap,
 )
@@ -106,18 +105,21 @@ from deebot_client.events.auto_empty import AutoEmptyEvent
 from deebot_client.events.network import NetworkInfoEvent
 from deebot_client.models import StaticDeviceInfo
 
-from deebot_client.commands.json.clean import CleanAreaV2, CleanV2
+from deebot_client.commands.json.clean import CleanV2
 from deebot_client.hardware import cgkjbx as _deebot_t90_pro_omni
-from deebot_client.models import StaticDeviceInfo
 
 from .commands import (
     CleanAreaOrCleanAreaV2,
     CleanOrCleanV2,
     CleanV2OrClean,
-    CleanAreaV2OrCleanArea,
     EmptyDustbin,
+    GetCleanInfoJob,
+    GetCleanInfoV2Job,
     GetLifeSpanOrEach,
     GetMapInfoV2,
+    GetMapTraceOrInfo,
+    PlanSpotAreaV2,
+    SpotAreaOrFreeCleanV2,
     OnYeediMapInfoV2,
     StationActionOrEmptyDustbin,
 )
@@ -149,9 +151,17 @@ def _station(*, act_start: bool = False) -> CapabilityStation:
 
 
 def yeedi_950_capabilities(
-    *, station: bool = True, act_start: bool = False
+    *,
+    station: bool = True,
+    act_start: bool = False,
+    clean_v2_first: bool = False,
+    multi_map: bool = True,
 ) -> StaticDeviceInfo:
-    """Return the capabilities of a Yeedi 950-type robot."""
+    """Return the capabilities of a Yeedi 950-type robot.
+
+    With ``clean_v2_first`` cleaning is sent with ``clean_V2`` first, then ``clean`` if
+    the robot does not know it: some robots answer "ok" to ``clean`` and do nothing.
+    """
     return StaticDeviceInfo(
         DataType.JSON,
         Capabilities(
@@ -162,8 +172,13 @@ def yeedi_950_capabilities(
             battery=CapabilityEvent(BatteryEvent, [GetBattery()]),
             charge=CapabilityExecute(Charge),
             clean=CapabilityClean(
-                # clean, or clean_V2 on a robot that only knows the latter.
+                # clean, or clean_V2 on a robot that only knows the latter
+                # (clean_V2 first on the robots of _CLEAN_V2_FIRST).
                 action=CapabilityCleanAction(
+                    command=CleanV2OrClean, area=PlanSpotAreaV2
+                )
+                if clean_v2_first
+                else CapabilityCleanAction(
                     command=CleanOrCleanV2, area=CleanAreaOrCleanAreaV2
                 ),
                 continuous=CapabilitySetEnable(
@@ -201,14 +216,20 @@ def yeedi_950_capabilities(
                 clear=CapabilityExecute(ClearMap),
                 major=CapabilitySet(MajorMapEvent, [GetMajorMap()], SetMajorMap),
                 minor=CapabilityExecute(GetMinorMap),
-                multi_state=CapabilitySetEnable(
-                    MultimapStateEvent, [GetMultimapState()], SetMultimapState
+                multi_state=(
+                    CapabilitySetEnable(
+                        MultimapStateEvent, [GetMultimapState()], SetMultimapState
+                    )
+                    if multi_map
+                    else None
                 ),
                 position=CapabilityEvent(PositionsEvent, [GetPos()]),
                 relocation=CapabilityExecute(SetRelocationState),
                 rooms=CapabilityEvent(RoomsEvent, [GetMapInfoV2()]),
                 set=CapabilityExecute(GetMapSet),
-                trace=CapabilityEvent(MapTraceEvent, [GetMapTrace()]),
+                trace=CapabilityEvent(
+                    MapTraceEvent, [GetMapTraceOrInfo()]
+                ),
             ),
             network=CapabilityEvent(NetworkInfoEvent, [GetNetInfo()]),
             play_sound=CapabilityExecute(PlaySound),
@@ -224,7 +245,9 @@ def yeedi_950_capabilities(
                 ota=CapabilityEvent(OtaEvent, [GetOta()]),
                 volume=CapabilitySet(VolumeEvent, [GetVolume()], SetVolume),
             ),
-            state=CapabilityEvent(StateEvent, [GetChargeState(), GetCleanInfo()]),
+            # The clean info also tells the job (rooms, zone) for the map card;
+            # getCleanInfo_V2 if the robot does not know getCleanInfo.
+            state=CapabilityEvent(StateEvent, [GetChargeState(), GetCleanInfoJob()]),
             station=_station(act_start=act_start) if station else None,
             stats=CapabilityStats(
                 clean=CapabilityEvent(StatsEvent, [GetStats()]),
@@ -266,6 +289,19 @@ def yeedi_950_capabilities(
 # Stations emptied with ``setAutoEmpty act:start`` instead of ``stationAction``
 # (checked on a real yeedi vac station, firmware 1.2.9).
 _EMPTY_WITH_ACT = {"mnx7f4"}
+# Robots that answer "ok" to ``clean`` but do not move: cleaning goes with ``clean_V2``
+# first. The yeedi vac 2 pro (firmware 1.7.8, issue #9) answered code 0 to ``clean``
+# for a full and a room cleaning and stayed on its dock. The models released with it or
+# after it on the same protocol get the same order (vac 2, sold with the vac 2 pro, and
+# the cube): if one of them does not know clean_V2, ``clean`` is sent instead.
+_CLEAN_V2_FIRST = {"aaxesz", "9t30w8", "6r6dbt"}
+# Robots without the yeedi "mop only" setting (setMopMute answered errno 500 on the
+# vac 2 pro, issue #9): the suction has no "mop only" level there.
+NO_MOP_ONLY = {"aaxesz"}
+# Robots that keep a single map: they do not answer ``getMultiMapState`` (checked on a
+# real yeedi vac max, firmware 1.2.9: no answer, a warning at every start). No
+# "several maps" switch and no "active map" select there.
+_NO_MULTI_MAP = {"04z443"}
 # Recent models built on an Ecovacs DEEBOT: they reuse its deebot-client sheet instead of
 # the 950-type one. The M16 Infinity has the hardware of the DEEBOT T90 Omni (OZMO Roller
 # 3.0 mop, TruEdge 3.0, omni station with hot-water washing and hot-air drying); its
@@ -295,19 +331,28 @@ def _on_t90_omni(
         )
     types = life_spans if life_spans is not None else tuple(caps.life_span.types)
     life_span = replace(caps.life_span, types=types, get=[GetLifeSpanOrEach(types)])
+    # Same clean info, which also tells the job (rooms, zone) for the map card.
+    state = replace(
+        caps.state,
+        get=[
+            GetCleanInfoV2Job() if isinstance(command, GetCleanInfo) else command
+            for command in caps.state.get
+        ],
+    )
     return replace(
         info,
         capabilities=replace(
             caps,
             clean=replace(caps.clean, action=action),
             life_span=life_span,
+            state=state,
             station=station,
         ),
     )
 
 
 def _m16_infinity() -> StaticDeviceInfo:
-    return _on_t90_omni(CapabilityCleanAction(command=CleanV2, area=CleanAreaV2))
+    return _on_t90_omni(CapabilityCleanAction(command=CleanV2, area=SpotAreaOrFreeCleanV2))
 
 
 # Components the yeedi M12 Pro+ (class 6801mm, firmware 1.70.0) answers to
@@ -335,7 +380,7 @@ def _m12_pro_plus() -> StaticDeviceInfo:
     fallback since starting a cleaning was not tried.
     """
     return _on_t90_omni(
-        CapabilityCleanAction(command=CleanV2OrClean, area=CleanAreaV2OrCleanArea),
+        CapabilityCleanAction(command=CleanV2OrClean, area=SpotAreaOrFreeCleanV2),
         life_spans=_M12_PRO_PLUS_LIFE_SPANS,
     )
 
@@ -349,7 +394,7 @@ def experimental_device_info() -> StaticDeviceInfo:
     ``setAutoEmpty act:start``): what the robot does not support stays unavailable.
     """
     return _on_t90_omni(
-        CapabilityCleanAction(command=CleanV2OrClean, area=CleanAreaV2OrCleanArea)
+        CapabilityCleanAction(command=CleanV2OrClean, area=SpotAreaOrFreeCleanV2)
     )
 
 
@@ -388,7 +433,10 @@ def register_yeedi_models() -> None:
                 _BASED_ON[model]()
                 if model in _BASED_ON
                 else yeedi_950_capabilities(
-                    station=dock == "empty", act_start=model in _EMPTY_WITH_ACT
+                    station=dock == "empty",
+                    act_start=model in _EMPTY_WITH_ACT,
+                    clean_v2_first=model in _CLEAN_V2_FIRST,
+                    multi_map=model not in _NO_MULTI_MAP,
                 )
             )
         hardware._NOT_FOUND.discard(model)  # noqa: SLF001

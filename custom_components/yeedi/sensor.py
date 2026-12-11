@@ -28,11 +28,18 @@ from homeassistant.components.sensor import (
 from homeassistant.components.sensor import RestoreSensor
 from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfArea, UnitOfTime
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import StateType
 from homeassistant.util import dt as dt_util
 
-from .const import PROBLEM_CODES, PROBLEM_OPTIONS, SUPPORTED_LIFESPANS
+from .const import (
+    CONSUMABLE_LOW_PERCENT,
+    DOMAIN,
+    PROBLEM_CODES,
+    PROBLEM_OPTIONS,
+    SUPPORTED_LIFESPANS,
+)
 from .controller import YeediConfigEntry
 from .entity import (
     YeediCapabilityEntityDescription,
@@ -44,6 +51,7 @@ from .map_data import YeediMapData
 
 # Attribute holding when the last real cleaning ended (stats sensors).
 ATTR_END = "end"
+ATTR_SESSION = "session"  # [m2, s] of the cleaning, to spot it sent again
 # Below this, with no area, the stats are an empty session, not a cleaning.
 MIN_CLEANING_SECONDS = 60
 
@@ -263,7 +271,10 @@ class YeediSensor(YeediDescriptionEntity[CapabilityEvent], RestoreSensor):
                 and old.attributes.get(ATTR_END)
             ):
                 self._attr_native_value = last.native_value
-                self._attr_extra_state_attributes = {ATTR_END: old.attributes[ATTR_END]}
+                self._attr_extra_state_attributes = {
+                    ATTR_END: old.attributes[ATTR_END],
+                    ATTR_SESSION: old.attributes.get(ATTR_SESSION),
+                }
 
         async def on_event(event: Event) -> None:
             if (
@@ -275,13 +286,25 @@ class YeediSensor(YeediDescriptionEntity[CapabilityEvent], RestoreSensor):
                 return
             value = self.entity_description.value_fn(event)
             if value is not None:
+                # The robot also sends the stats of its last cleaning again when it
+                # reconnects: same values, so not a new cleaning, and its end time
+                # must not move to now.
+                session = [event.area, event.time] if stats else None
+                attrs = (getattr(self, "_attr_extra_state_attributes", None) or {}) if stats else {}
+                if stats and attrs.get(ATTR_END):
+                    known = attrs.get(ATTR_SESSION)
+                    if session == known or (known is None and value == self._attr_native_value):
+                        return
                 self._attr_native_value = value
                 if isinstance(event, ErrorEvent):
                     self._attr_extra_state_attributes = {"description": event.description}
                     if self.entity_description.key == "problem":
                         self._attr_extra_state_attributes["code"] = event.code
                 if stats:
-                    self._attr_extra_state_attributes = {ATTR_END: dt_util.utcnow().isoformat()}
+                    self._attr_extra_state_attributes = {
+                        ATTR_END: dt_util.utcnow().isoformat(),
+                        ATTR_SESSION: session,
+                    }
                 self.async_write_ha_state()
 
         self._subscribe(self._capability.event, on_event)
@@ -300,8 +323,35 @@ class YeediLifespanSensor(YeediDescriptionEntity[CapabilityLifeSpan], SensorEnti
             if event.type == self.entity_description.component:
                 self._attr_native_value = self.entity_description.value_fn(event)
                 self.async_write_ha_state()
+                self._notice(event.percent)
 
         self._subscribe(self._capability.event, on_event)
+
+    def _notice(self, percent: float) -> None:
+        """Settings > Repairs: say so while the part is almost worn out."""
+        issue_id = (
+            f"consumable_{self._device.device_info['did']}"
+            f"_{self.entity_description.component.name.lower()}"
+        )
+        if percent > CONSUMABLE_LOW_PERCENT:
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+            return
+        info = self._device.device_info
+        # The translated name of the entity ("Filter lifespan"), once it is on its platform.
+        name = self.name if self.platform_data is not None else None
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="consumable_low",
+            translation_placeholders={
+                "robot": str(info.get("nick") or info.get("deviceName") or "yeedi"),
+                "component": name if isinstance(name, str) else self.entity_description.key,
+                "percent": str(round(percent)),
+            },
+        )
 
 
 class YeediProgressSensor(YeediDescriptionEntity[YeediMapData], SensorEntity):

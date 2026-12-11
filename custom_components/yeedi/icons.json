@@ -24,6 +24,18 @@
       },
       "reset_lifespan_round_mop": {
         "default": "mdi:water"
+      },
+      "reset_lifespan_cleaning_solution": {
+        "default": "mdi:bottle-tonic-outline"
+      },
+      "reset_lifespan_mop_washing_tray": {
+        "default": "mdi:tray"
+      },
+      "reset_lifespan_strainer": {
+        "default": "mdi:filter-outline"
+      },
+      "reset_lifespan_unit_care": {
+        "default": "mdi:wrench-outline"
       }
     },
     "switch": {
@@ -98,6 +110,19 @@
       },
       "last_cleaning": {
         "default": "mdi:history"
+      }
+    },
+    "binary_sensor": {
+      "water_mop_attached": {
+        "default": "mdi:water-off-outline",
+        "state": {
+          "on": "mdi:water"
+        }
+      }
+    },
+    "event": {
+      "cleaning": {
+        "default": "mdi:robot-vacuum"
       }
     }
   },

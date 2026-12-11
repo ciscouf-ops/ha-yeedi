@@ -1,5 +1,7 @@
 """Model table sanity checks."""
 
+from unittest.mock import MagicMock
+
 from deebot_client import hardware as dc_hardware
 
 from deebot_client.commands import StationAction
@@ -50,3 +52,38 @@ def test_m16_infinity_uses_the_t90_omni_sheet() -> None:
     assert m16.capabilities.station is not None
     assert m16.capabilities.water is not None
     assert model_name("4e64gs") == "yeedi M16 Infinity"
+
+
+def test_vac_2_pro_cleans_with_clean_v2_first() -> None:
+    """Issue #9: the vac 2 pro answered "ok" to ``clean`` and stayed on its dock."""
+    from deebot_client.commands.json.clean import CleanAction, CleanMode
+
+    register_yeedi_models()
+    vac2 = dc_hardware._DEVICES["aaxesz"].capabilities.clean.action  # noqa: SLF001
+    assert vac2.command(CleanAction.START).NAME == "clean_V2"
+    assert vac2.area(CleanMode.SPOT_AREA, [8], 1).NAME == "clean_V2"
+    # Rooms as spotArea with the full payload of the app: spotArea alone cleaned the
+    # whole house, freeClean was refused ("unknow type") and clean was ignored.
+    area = vac2.area(CleanMode.SPOT_AREA, [8, 3], 1)
+    assert area._args == {  # noqa: SLF001
+        "act": "start",
+        "content": {"type": "spotArea", "value": "8,3", "count": 1, "donotClean": ""},
+        "mode": "",
+        "router": "plan",
+    }
+    refused = {"ret": "ok", "resp": {"body": {"code": 20003, "msg": "unknow type"}}}
+    (fallback,) = area._handle_response(MagicMock(), refused).requested_commands  # noqa: SLF001
+    assert fallback._args["content"] == {"type": "freeClean", "value": "1,8;1,3"}  # noqa: SLF001
+    for class_ in ("9t30w8", "6r6dbt"):  # vac 2 and cube: same order
+        action = dc_hardware._DEVICES[class_].capabilities.clean.action  # noqa: SLF001
+        assert action.command(CleanAction.START).NAME == "clean_V2"
+    # The vac max keeps clean first.
+    vac_max = dc_hardware._DEVICES["04z443"].capabilities.clean.action  # noqa: SLF001
+    assert vac_max.command(CleanAction.START).NAME == "clean"
+
+
+def test_vac_max_has_no_multi_map() -> None:
+    """The vac max does not answer getMultiMapState: no multi-map capability there."""
+    register_yeedi_models()
+    assert dc_hardware._DEVICES["04z443"].capabilities.map.multi_state is None  # noqa: SLF001
+    assert dc_hardware._DEVICES["aaxesz"].capabilities.map.multi_state is not None  # noqa: SLF001

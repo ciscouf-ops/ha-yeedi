@@ -3,11 +3,45 @@
     "step": {
       "user": {
         "title": "Konto yeedi",
+        "description": "Jak łączy się robot?",
+        "menu_options": {
+          "cloud": "Chmura yeedi (zalecane)",
+          "self_hosted": "Serwer lokalny (Bumper, eksperymentalny)"
+        }
+      },
+      "cloud": {
+        "title": "Konto yeedi",
         "description": "Podaj konto, którego używasz w aplikacji yeedi.",
         "data": {
           "username": "E-mail",
           "password": "Hasło",
           "country": "Kraj"
+        }
+      },
+      "self_hosted": {
+        "title": "Serwer lokalny (Bumper)",
+        "description": "Funkcja eksperymentalna, testowana tylko z yeedi vac max. Robot musi już być widoczny na stronie Bumpera (port 8007). Nowsze roboty mogą odrzucić serwer lokalny. E-mail i hasło mogą pozostać puste.",
+        "data": {
+          "username": "E-mail",
+          "password": "Hasło",
+          "country": "Kraj",
+          "override_rest_url": "Adres własnego serwera REST",
+          "override_mqtt_url": "Adres własnego serwera MQTT",
+          "verify_mqtt_certificate": "Sprawdzaj certyfikat serwera MQTT"
+        },
+        "data_description": {
+          "username": "Opcjonalnie: Bumper akceptuje dowolne konto. Zostaw puste, aby użyć konta zastępczego.",
+          "password": "Opcjonalnie, jak e-mail.",
+          "override_rest_url": "Tylko dla lokalnego serwera, np. Bumper: http://192.168.1.10:8007.",
+          "override_mqtt_url": "Tylko dla lokalnego serwera, np. Bumper: mqtts://192.168.1.10:8883.",
+          "verify_mqtt_certificate": "Wyłącz dla Bumpera, który podpisuje certyfikat własnym urzędem certyfikacji."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Zaloguj się ponownie",
+        "description": "Wpisz ponownie hasło dla {username}.",
+        "data": {
+          "password": "Hasło"
         }
       },
       "device_verification": {
@@ -16,17 +50,28 @@
         "data": {
           "verification_code": "Kod weryfikacyjny"
         }
+      },
+      "reconfigure": {
+        "title": "Zmień połączenie",
+        "description": "Przełącz między chmurą yeedi a serwerem lokalnym. Robot i jego encje pozostają takie same.",
+        "menu_options": {
+          "cloud": "Chmura yeedi (zalecane)",
+          "self_hosted": "Serwer lokalny (Bumper, eksperymentalny)"
+        }
       }
     },
     "error": {
       "cannot_connect": "Nie udało się połączyć",
       "invalid_auth": "Nieprawidłowe uwierzytelnienie",
       "invalid_verification_code": "Nieprawidłowy kod weryfikacyjny",
-      "unknown": "Nieoczekiwany błąd"
+      "unknown": "Nieoczekiwany błąd",
+      "invalid_url": "Adres własnego serwera jest nieprawidłowy. Podaj pełny adres, np. http://192.168.1.10:8007 lub mqtts://192.168.1.10:8883.",
+      "no_robot": "Serwer lokalny nie widzi żadnego robota. Robot musi najpierw się z nim połączyć: sprawdź jego DNS i certyfikaty (README, Self-hosted server), uruchom robota ponownie i spróbuj jeszcze raz."
     },
     "abort": {
       "already_configured": "Konto jest już skonfigurowane",
-      "reauth_successful": "Ponowne uwierzytelnienie powiodło się"
+      "reauth_successful": "Ponowne uwierzytelnienie powiodło się",
+      "reconfigure_successful": "Połączenie zostało zmienione"
     }
   },
   "entity": {
@@ -36,6 +81,9 @@
       },
       "dirty_water_full": {
         "name": "Zbiornik brudnej wody pełny"
+      },
+      "water_mop_attached": {
+        "name": "Mop założony"
       }
     },
     "select": {
@@ -115,6 +163,18 @@
       },
       "lifespan_round_mop": {
         "name": "Żywotność nakładki mopa"
+      },
+      "lifespan_cleaning_solution": {
+        "name": "Żywotność środka czyszczącego"
+      },
+      "lifespan_mop_washing_tray": {
+        "name": "Żywotność tacy do mycia mopa"
+      },
+      "lifespan_strainer": {
+        "name": "Żywotność sitka"
+      },
+      "lifespan_unit_care": {
+        "name": "Konserwacja stacji"
       },
       "current_room": {
         "name": "Bieżące pomieszczenie"
@@ -238,6 +298,18 @@
       "reset_lifespan_round_mop": {
         "name": "Zresetuj żywotność nakładki mopa"
       },
+      "reset_lifespan_cleaning_solution": {
+        "name": "Zresetuj żywotność środka czyszczącego"
+      },
+      "reset_lifespan_mop_washing_tray": {
+        "name": "Zresetuj żywotność tacy do mycia mopa"
+      },
+      "reset_lifespan_strainer": {
+        "name": "Zresetuj żywotność sitka"
+      },
+      "reset_lifespan_unit_care": {
+        "name": "Zresetuj konserwację stacji"
+      },
       "station_wash_mop": {
         "name": "Umyj mop"
       },
@@ -298,6 +370,19 @@
       },
       "mop_auto_wash_frequency": {
         "name": "Odstęp mycia mopa"
+      }
+    },
+    "event": {
+      "cleaning": {
+        "name": "Koniec sprzątania",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "finished": "Zakończone",
+              "stopped": "Przerwane"
+            }
+          }
+        }
       }
     }
   },
@@ -366,6 +451,20 @@
           "station": "Stacja automatycznego opróżniania"
         }
       }
+    }
+  },
+  "issues": {
+    "experimental_model": {
+      "title": "Nieznany model yeedi: {model}",
+      "description": "{name} (klasa {model}) nie jest jeszcze znany integracji. Działa w trybie eksperymentalnym, więc niektóre encje mogą pozostać niedostępne. Otwórz zgłoszenie na {url} z nazwą modelu i diagnostyką integracji, aby można go było dodać."
+    },
+    "self_hosted_no_robot": {
+      "title": "Serwer lokalny nie widzi żadnego robota",
+      "description": "Serwer {server} nie widzi żadnego robota. Robot pojawia się tam dopiero po połączeniu z nim: sprawdź, czy jego DNS wskazuje na serwer i czy akceptuje certyfikaty serwera (README, Self-hosted server). Następnie przeładuj integrację."
+    },
+    "consumable_low": {
+      "title": "{robot}: {component} – {percent} %",
+      "description": "Robot zgłasza, że tej części zostało {percent} %. Wymień ją lub wyczyść, a następnie naciśnij jej przycisk resetowania (strona urządzenia robota lub aplikacja yeedi), aby licznik zaczął od nowa. To powiadomienie wtedy zniknie."
     }
   }
 }

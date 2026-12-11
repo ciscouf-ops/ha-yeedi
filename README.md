@@ -16,14 +16,14 @@ Control your **yeedi** robot vacuum from Home Assistant: start, rooms, zones, su
 | Released | Model | Class | Dock | Status |
 |---|---|---|---|---|
 | 2020 | yeedi K650 | ? | charging dock | not supported yet (old XML protocol) |
-| 2020 | yeedi 2 hybrid | `p5nx9u` | charging dock | ✅ tested by a user (#5), room outlines drawn wrong on the map card (being looked at) |
+| 2020 | yeedi 2 hybrid | `p5nx9u` | charging dock | ✅ tested by a user (#5), large rooms may miss a corner on the map card (fix being tested) |
 | 2021 | yeedi vac | ? | charging dock | not supported yet (old XML protocol) |
 | May 2021 | yeedi vac hybrid | `h041es` | auto-empty station | declared, not tried yet |
 | Jun 2021 | yeedi vac max | `04z443` | auto-empty station | ✅ tested |
 | Jul 2021 | yeedi vac station | `mnx7f4` | auto-empty station | ✅ tested by a user (#1, #3) |
 | Aug 2021 | yeedi mop station | `vthpeg`, `zwvyi2` | mop-washing station | declared, not tried yet |
 | May 2022 | yeedi vac 2 | `9t30w8` | auto-empty station | declared, not tried yet |
-| May 2022 | yeedi vac 2 pro | `aaxesz` | auto-empty station (optional bundle) | declared, not tried yet |
+| May 2022 | yeedi vac 2 pro | `aaxesz` | auto-empty station (optional bundle) | ✅ tested by a user (#8) |
 | 2022 | yeedi mop station pro | `vthpeg`, `zwvyi2` | mop-washing station | declared, not tried yet |
 | Apr 2023 | yeedi Floor 3 Station / Floor 3+ | `t5e5o6`, `kd0una`, `t6kipw`, `u3bsxq`, `rwp09o` | mop-washing station | supported natively by deebot-client |
 | Aug 2023 | yeedi cube | `6r6dbt` | auto-empty station | declared, not tried yet |
@@ -50,14 +50,17 @@ yeedi is an Ecovacs brand: the robots speak the same protocol as the Deebots, bu
 - `vacuum` entity: start, pause, stop, return to dock, locate, fan speed (Standard / Max / Max+) and **mop only** (vacuum motor off)
 - Room cleaning with the native **segments** of Home Assistant (`vacuum.clean_area`), rooms cleaned in the order given
 - Actions **`yeedi.clean_rooms`** (by room number *or name*) and **`yeedi.clean_zone`** (a rectangle in metres), plus `vacuum.send_command` with `spot_area` / `custom_area`
-- Sensors: battery, **problem** (what is wrong, in words: stuck, brush tangled, dustbin full, dock not found…, with the robot code as an attribute), error code, area and duration of the last cleaning, totals, consumables (main brush, filter, side brush, and dust bag and mop pad on the robots that report them)
+- **Why a start was refused**: when the robot cannot start (dustbin not in place, lifted, low battery…), the reason stays on the map card for a quarter of an hour, in the `start_refused` attribute of the vacuum (`problem`, `code`, `at`) and in a `yeedi_start_refused` event, for a notification
+- Sensors: battery, **problem** (what is wrong, in words: stuck, brush tangled, dustbin full, dock not found…, with the robot code as an attribute), error code, area and duration of the last cleaning, totals, consumables (main brush, filter, side brush, and on the robots that report them: dust bag, mop pad, cleaning solution, mop washing tray, strainer, station maintenance)
 - **Last cleaning** sensor: when the last cleaning ended, with its duration, area, the rooms in the order they were cleaned and whether it finished on the dock; the last 10 cleanings are in its `history` attribute. Recorded by ha-yeedi from the moment you install this version.
+- **Cleaning ended** event: fires `finished` (back on the dock) or `stopped`, with the same details, for a notification at the end of a cleaning (trigger on the state of the event entity)
 - Mop-washing stations (M16 Infinity, M12 Pro+): "Wash the mop" and "Dry the mop" buttons, and "Clean water tank empty" and "Dirty water tank full" problem sensors. The station measures no water level, it only reports these as errors.
 - During a cleaning: **current room**, **remaining time** and **estimated end** sensors, learned from the time the robot spent in each room on previous cleanings (the map card shows them under the controls, with a progress bar)
 - Selects: **suction power** (Standard / Max / Max+ / mop only), **water flow level**, **cleaning mode** (vacuum, mop, both, mop after vacuum; recent models), **active map** (robots that keep one map per floor)
 - Switches: **continuous cleaning**, **carpet boost**, **advanced mode**, and on the robots that have them **child lock**, **obstacle avoidance (TrueDetect)**, **voice assistant**, **edge cleaning**, **multiple maps**…; numbers: **volume**, and on recent models **passes per cleaning** and **mop wash interval**. Each robot only gets the settings its model declares. A do-not-disturb schedule is not available: deebot-client does not support it yet.
 - Buttons: **relocate**, **reset** of each consumable counter, **clear the map** (disabled by default; ⚠️ it deletes the map on the robot, so in the yeedi app too, and you have to map your home again); with the *auto-empty station* option (integration → Configure): **empty the dustbin** button and **auto-empty** select
-- **Map card included**: rooms, dock, robot and trace of the current cleaning, room selection by tapping the map (numbered in the order they will be cleaned, also during a cleaning, the current room in colour), zone cleaning by drawing a rectangle, no-mop zones and virtual walls, recent cleanings (optional)
+- **Map card included**: rooms on the **walls and floor of the robot's map**, dock, robot and trace of the current cleaning, room selection by tapping the map (numbered in the order they will be cleaned, also during a cleaning, the current room in colour), zone cleaning by drawing a rectangle, **x2** to clean them twice, no-mop zones and virtual walls, recent cleanings (optional)
+- Diagnostics with the last exchanges with each robot (what it was sent and answered), and **Settings > Repairs** notices for an unknown model and for a consumable almost worn out (5 % or less)
 
 ## Installation
 
@@ -74,6 +77,27 @@ If yeedi does not show up in the search (an older HACS, for example), add it as 
 ### Manual
 
 Download `yeedi.zip` from the [latest release](https://github.com/ciscouf-ops/ha-yeedi/releases/latest), unzip it into `config/custom_components/yeedi/` and restart Home Assistant.
+
+### Self-hosted server (Bumper, experimental)
+
+The integration can talk to a local [Bumper](https://github.com/MVladislav/bumper) server instead of the yeedi cloud. **Experimental: only tried with a yeedi vac max** (`04z443`). Keep the yeedi cloud unless you know you want this.
+
+Setting up Bumper (Docker, DNS, certificates) is described in [its documentation](https://github.com/MVladislav/bumper). Two things found with the vac max that are not in it:
+
+- It did not accept Bumper's default (EC) certificates: create RSA ones (`create-cert.sh --rsa`) before the first start.
+- Bumper only lists the robots that have connected to it. Restart the robot and wait until it shows up in Bumper's web page before adding the integration.
+
+Then add the integration, choose **Local server (Bumper, experimental)** and fill in:
+
+| Field | Example |
+|---|---|
+| REST address | `http://192.168.1.10:8007` |
+| MQTT address | `mqtts://192.168.1.10:8883`, or `mqtt://192.168.1.10:1883` without TLS |
+| Verify the MQTT server certificate | off (Bumper signs its certificate with its own authority) |
+
+The e-mail and password may stay empty. The option names are the same as in Home Assistant's Ecovacs integration.
+
+To switch an existing robot between the cloud and Bumper, choose **Reconfigure** on the integration's entry: the entry, the entities and their names stay as they are.
 
 ## Room and zone cleaning
 
@@ -124,6 +148,23 @@ data:
 
 The room ids and names are in the `rooms` attribute of the vacuum entity.
 
+### When the robot refuses to start
+
+A robot that cannot start reports an error for about a second, then is "docked" again. The integration keeps the reason and fires an event, which an automation can turn into a notification:
+
+```yaml
+triggers:
+  - trigger: event
+    event_type: yeedi_start_refused
+actions:
+  - action: notify.mobile_app_phone
+    data:
+      title: Vacuum
+      message: "Start refused: {{ trigger.event.data.problem }}"
+```
+
+The event carries `entity_id`, `problem` (the state of the problem sensor: `no_dustbin`, `lifted`, `low_battery`…), `code` (the robot's own code) and `at`.
+
 ## Map card
 
 The integration ships its own Lovelace card, loaded automatically (no extra resource to add):
@@ -154,11 +195,17 @@ show:                  # optional: everything is shown by default, hide what you
 
 *Left: `show: {trace: false, zone: false, suction: false, water: false, station: false, footer: false}`. Right: `show: {map: false, footer: false}`.*
 
-Parts you can hide with `show`: `name`, `status`, `battery`, `battery_percent` (the percentage next to the battery icon), `tanks` (station water alerts), `map`, `room_names`, `restrictions` (no-mop zones and virtual walls), `dock`, `robot`, `trace`, `buttons` (clean, pause, dock), `zone`, `suction`, `water`, `station`, `footer` (last cleaning or progress), and `history` (the last 3 cleanings, hidden unless you set `history: true`). The card editor has the same switches under "What the card shows". Without the map, the rooms show as buttons. The older `controls: false` still works.
+Parts you can hide with `show`: `name`, `status`, `battery`, `battery_percent` (the percentage next to the battery icon), `tanks` (station water alerts), `map`, `floor` (walls and floor of the robot's map behind the rooms), `room_names`, `restrictions` (no-mop zones and virtual walls), `dock`, `robot`, `trace`, `buttons` (clean, pause, resume, stop, dock), `zone`, `suction`, `water`, `station`, `footer` (last cleaning or progress), and `history` (the last 3 cleanings, hidden unless you set `history: true`). The card editor has the same switches under "What the card shows". Without the map, the rooms show as buttons. The older `controls: false` still works.
 
-Room names come, in this order, from `room_names`, from the Home Assistant area each room is associated with (vacuum entity settings → segments), and from the robot.
+While the robot cleans, or is paused, the map shows the rooms (in their order) or the zone of the job the robot reports, wherever it was started. When it is paused, **Resume** carries on with that job, the square next to it ends it (the robot stays where it is) and **Dock** sends the robot back to its base, the job still paused. Rooms picked while the robot is paused start a new job: the paused one is stopped first. **Resume** always carries on with the paused job. `vacuum.start` (an automation) carries on with a job left paused on the dock for 6 hours; after that it cleans the whole home again (`vacuum.send_command` with `command: resume` resumes whatever the age).
 
-Tap rooms to choose them (the numbers give the cleaning order), then **Clean**. With no room chosen, **Clean** starts a full cleaning. The trace is drawn from the positions the robot reports while it cleans, as a band the width of the robot. The robot only sends its outlines as coarse staircases: the card absorbs steps shorter than 22 cm and keeps the angles straight.
+<p align="center">
+  <img src="docs/card-paused.png" width="300" alt="Map card with the robot paused: the rooms of its job, Resume with its stop button, and Dock">
+</p>
+
+Room names come, in this order, from `room_names`, from the Home Assistant area each room is associated with (vacuum entity settings → segments), and from the robot. The area names are also the ones of the sensors (current room, last cleaning), of the *cleaning ended* event and of `yeedi.clean_rooms`.
+
+Tap rooms to choose them (the numbers give the cleaning order), then **Clean**; **x2** cleans them twice. With no room chosen, **Clean** starts a full cleaning. After a tap the button stays grey until the robot reports its new state. The trace is drawn from the positions the robot reports while it cleans, as a band the width of the robot. The robot only sends its outlines as coarse staircases: the card absorbs steps shorter than 22 cm and keeps the angles straight.
 
 **Zone** switches the map to zone mode: draw a rectangle on the plan, then **Clean the zone** (the robot's `custom_area` command). The robot cleans a zone in strips of about 30 cm and does a thinner rectangle in a single straight line, so the card and `yeedi.clean_zone` widen each side to at least 1 m (around what you drew), as the yeedi app does. No-mop zones and virtual walls set in the yeedi app are drawn in red; the robot applies them whatever you start from Home Assistant.
 
@@ -168,8 +215,8 @@ yeedi robots only send the outline of their rooms now and then, mostly while cle
 
 - Only the yeedi vac max, the yeedi vac station, the yeedi M16 Infinity, the yeedi M12 Pro+ and the yeedi 2 hybrid have been tested. Other models may expose different settings or report their map differently.
 - Room names are the generic ones reported by the robot (Living room, Bedroom…). Custom names from the yeedi app are not available through the cloud API.
-- No map image (walls and floor) as in the yeedi app: the card draws the outline of the rooms reported by the robot.
-- The remaining time is an estimate: it starts from the room areas (1.2 min/m²) and improves with each cleaning, as the integration learns how long each room takes. A zone cleaning has no estimate.
+- The walls and floor behind the rooms are the robot's map image, fetched when a card shows the map and after a cleaning; a robot that does not answer the image requests, or whose image has no wall (yeedi vac max: it only says where the robot went), only gets the outline of its rooms. The robot cuts the outline of a large room at about 2048 characters; such a room is rebuilt from the robot's map image when it can be, else closed with a right angle (#5).
+- The remaining time is an estimate: it starts from the room areas (1.2 min/m²) and improves with each cleaning, as the integration learns how long each room takes. A zone cleaning is estimated from its area, for one pass.
 - The robot does not report the mop-only setting: the integration keeps the last one set from Home Assistant. Changing the suction level in the yeedi app turns mop only off in Home Assistant.
 - The account must not require a device verification e-mail more than once; if yeedi asks for a code, the flow will prompt for it.
 
@@ -179,6 +226,8 @@ yeedi robots only send the outline of their rooms now and then, mostly while cle
 - **No "Empty the dustbin" button / auto-empty setting**: the station is optional on several models, so these entities are created only when you turn on *Auto-empty station* in the integration's options (Settings → Integrations → yeedi → Configure).
 
 **No robot found after signing in.** Check that the robot shows up in the yeedi app with the same account and country. Robots the integration does not know yet are logged at startup (`Robot … is not supported yet`): open an issue with that log line.
+
+**Reporting a problem.** Settings → Devices & services → yeedi → ⋮ → *Download diagnostics*, and attach the file to the issue. It holds the last exchanges with the robot (what it was sent, what it answered), which is often enough without a debug log. Your e-mail, the robot identifiers and network details are removed, and the map holds no coordinates.
 
 **yeedi asks for a verification code.** New locations trigger an e-mail with a code; the setup flow prompts for it. If the code is refused, request a new one from the flow rather than reusing an old e-mail.
 

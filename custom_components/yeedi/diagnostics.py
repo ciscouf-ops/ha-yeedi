@@ -8,25 +8,24 @@ from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_ACCOUNT_CREDENTIALS
+from .const import (
+    CONF_ACCOUNT_CREDENTIALS,
+    CONF_OVERRIDE_MQTT_URL,
+    CONF_OVERRIDE_REST_URL,
+    CONF_SINGLE_MAP,
+)
 from .controller import YeediConfigEntry
+from .robot_log import REDACT_KEYS
 
 # Account and robot identifiers are personal: never in a file people attach to issues.
-TO_REDACT = {
+# The address of a self-hosted server can be a public one: only its kind is kept.
+TO_REDACT = REDACT_KEYS | {
     CONF_USERNAME,
     CONF_PASSWORD,
     CONF_ACCOUNT_CREDENTIALS,
-    "device_id",
-    "did",
-    "name",  # robot serial number
-    "resource",
-    "token",
-    "user_id",
-    "uid",
-    "mac",
-    "ip",
-    "ssid",
-    "homeId",
+    CONF_OVERRIDE_REST_URL,
+    CONF_OVERRIDE_MQTT_URL,
+    CONF_SINGLE_MAP,  # robot identifiers
 }
 
 
@@ -47,7 +46,15 @@ def _device_dump(device: Any, controller: Any) -> dict[str, Any]:
         },
         "firmware": device.fw_version,
         "suction": {"current": suction.current, "options": suction.options} if suction else None,
-        "map": _map_dump(map_data.as_dict()) if map_data else None,
+        "map": _map_dump(
+            map_data.as_dict(),
+            getattr(map_data, "image_pieces", None),
+            getattr(map_data, "image_pieces_expected", None),
+        )
+        if map_data
+        else None,
+        # What was sent to the robot and what it answered or pushed, most recent last.
+        "exchanges": controller.robot_log.dump(did) if hasattr(controller, "robot_log") else None,
     }
 
 
@@ -58,15 +65,31 @@ def _water_dump(amount: Any) -> Any:
     return {"min": getattr(amount, "min", None), "max": getattr(amount, "max", None)}
 
 
-def _map_dump(data: dict[str, Any]) -> dict[str, Any]:
+def _map_dump(
+    data: dict[str, Any],
+    image_pieces: int | None = None,
+    image_pieces_expected: int | None = None,
+) -> dict[str, Any]:
     """Keep the shape of the map data without the coordinates themselves."""
     return {
         "map_id": data.get("map_id"),
         "state": data.get("state"),
         "rooms": [
-            {"id": r["id"], "name": r.get("name"), "outline_points": len(r.get("outline") or [])}
+            {
+                "id": r["id"],
+                "name": r.get("name"),
+                "outline_points": len(r.get("outline") or []),
+                "cut_short": r.get("cut"),
+                "rebuilt_from_map_image": r.get("rebuilt"),
+            }
             for r in data.get("rooms", [])
         ],
+        # Pieces of the map image received, of the ones the robot says it is made of,
+        # and whether the card has a floor to draw (no: the image has no wall, it only
+        # says where the robot went, as on the yeedi vac max).
+        "map_image_pieces": image_pieces,
+        "map_image_pieces_expected": image_pieces_expected,
+        "map_image_for_the_card": data.get("image_key") is not None,
         "has_robot_position": data.get("robot") is not None,
         "has_dock_position": data.get("dock") is not None,
         "trace_points": len(data.get("trace") or []),
@@ -80,6 +103,13 @@ async def async_get_config_entry_diagnostics(
     controller = entry.runtime_data
     return {
         "entry": async_redact_data(dict(entry.data), TO_REDACT),
+        "server": {
+            "self_hosted": bool(entry.data.get(CONF_OVERRIDE_REST_URL)),
+            "mqtt": str(entry.data.get(CONF_OVERRIDE_MQTT_URL) or "").partition(":")[0]
+            or None,
+        },
+        # Robots found to keep a single map (their identifiers are removed above).
+        "single_map_robots": len(entry.data.get(CONF_SINGLE_MAP, [])),
         "robots": async_redact_data(
             [_device_dump(d, controller) for d in controller.devices], TO_REDACT
         ),

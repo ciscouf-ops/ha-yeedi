@@ -25,6 +25,7 @@ def _info(sections: list) -> str:
 
 
 def _handle(data: dict) -> tuple[HandlingState, list]:
+
     bus = MagicMock()
     result = OnYeediMapInfoV2.handle(bus, {"header": {}, "body": {"data": data}})
     return result.state, [call.args[0] for call in bus.notify.call_args_list]
@@ -77,3 +78,39 @@ async def test_outlines_reach_the_map(hass, device) -> None:
     rooms = {r["id"]: r["outline"] for r in data.as_dict()["rooms"]}
     assert rooms[0] == [[100, 100], [900, 100], [900, 900], [100, 900]]
     data.stop()
+
+
+def test_map_trace_info_answer_is_accepted() -> None:
+    """Issue #9: the vac 2 pro answers getMapTrace with info/infoSize."""
+    from deebot_client.message import HandlingState
+
+    from custom_components.yeedi.commands import GetMapTraceOrInfo
+
+
+    bus = MagicMock()
+    data = {"mid": "1", "batid": "x", "serial": "1", "index": "0", "type": "0", "info": "", "infoSize": 0}
+    result = GetMapTraceOrInfo._handle_body_data_dict(bus, data)  # noqa: SLF001
+    assert result.state == HandlingState.SUCCESS
+    bus.notify.assert_not_called()
+
+
+def test_map_info_v2_without_data_is_accepted() -> None:
+    """Issue #9: the vac 2 pro answers getMapInfo_V2 with code 0 and no data."""
+
+    from deebot_client.message import HandlingState
+
+    from custom_components.yeedi.commands import GetMapInfoV2
+
+    bus = MagicMock()
+    result = GetMapInfoV2._handle_body(bus, {"code": 0, "msg": "ok"})  # noqa: SLF001
+    assert result.state == HandlingState.SUCCESS
+    bus.notify.assert_not_called()
+
+
+def test_cut_outline_replaced_by_the_complete_walls() -> None:
+    """Section "2" cut short by the robot (#5): the complete section "1" is used."""
+    dense = [f"{x},0" for x in range(0, 1001, 50)] + [f"1000,{y}" for y in range(50, 601, 50)]
+    walls = ["0,0,1", "1000,0,1", "1000,600,1", "0,600,1", "0,50,1"]
+    info = _info([["1", "3;" + ";".join(walls)], ["2", "3;" + ";".join(dense)]])
+    _state, events = _handle({"mid": "m1", "using": 1, "info": info})
+    assert events == [MapSubsetEvent(3, MapSetType.ROOMS, "0,0;1000,0;1000,600;0,600;0,50")]

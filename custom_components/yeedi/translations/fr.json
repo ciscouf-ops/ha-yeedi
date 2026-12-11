@@ -3,11 +3,45 @@
     "step": {
       "user": {
         "title": "Compte yeedi",
+        "description": "Comment ton robot se connecte-t-il ?",
+        "menu_options": {
+          "cloud": "Cloud yeedi (recommandé)",
+          "self_hosted": "Serveur local (Bumper, expérimental)"
+        }
+      },
+      "cloud": {
+        "title": "Compte yeedi",
         "description": "Saisis le compte que tu utilises dans l'application yeedi.",
         "data": {
           "username": "E-mail",
           "password": "Mot de passe",
           "country": "Pays"
+        }
+      },
+      "self_hosted": {
+        "title": "Serveur local (Bumper)",
+        "description": "Expérimental, testé uniquement avec un yeedi vac max. Le robot doit déjà apparaître dans la page web de Bumper (port 8007). Les robots récents peuvent refuser un serveur local. L'e-mail et le mot de passe peuvent rester vides.",
+        "data": {
+          "username": "E-mail",
+          "password": "Mot de passe",
+          "country": "Pays",
+          "override_rest_url": "Adresse REST auto-hébergée",
+          "override_mqtt_url": "Adresse MQTT auto-hébergée",
+          "verify_mqtt_certificate": "Vérifier le certificat du serveur MQTT"
+        },
+        "data_description": {
+          "username": "Facultatif : Bumper accepte n'importe quel compte. Laisser vide pour utiliser un compte factice.",
+          "password": "Facultatif, comme l'e-mail.",
+          "override_rest_url": "Uniquement pour un serveur local comme Bumper, par ex. http://192.168.1.10:8007.",
+          "override_mqtt_url": "Uniquement pour un serveur local comme Bumper, par ex. mqtts://192.168.1.10:8883.",
+          "verify_mqtt_certificate": "À désactiver pour Bumper, qui signe son certificat avec sa propre autorité de certification."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Se reconnecter",
+        "description": "Saisis à nouveau le mot de passe de {username}.",
+        "data": {
+          "password": "Mot de passe"
         }
       },
       "device_verification": {
@@ -16,17 +50,28 @@
         "data": {
           "verification_code": "Code de vérification"
         }
+      },
+      "reconfigure": {
+        "title": "Changer la connexion",
+        "description": "Passer du cloud yeedi à un serveur local, ou l'inverse. Le robot et ses entités restent les mêmes.",
+        "menu_options": {
+          "cloud": "Cloud yeedi (recommandé)",
+          "self_hosted": "Serveur local (Bumper, expérimental)"
+        }
       }
     },
     "error": {
       "cannot_connect": "Connexion impossible",
       "invalid_auth": "Identifiants invalides",
       "invalid_verification_code": "Code de vérification invalide",
-      "unknown": "Erreur inattendue"
+      "unknown": "Erreur inattendue",
+      "invalid_url": "L'adresse auto-hébergée n'est pas valide. Utilisez une adresse complète, par ex. http://192.168.1.10:8007 ou mqtts://192.168.1.10:8883.",
+      "no_robot": "Le serveur local ne liste aucun robot. Le robot doit d'abord s'y connecter : vérifiez son DNS et les certificats (README, Self-hosted server), redémarrez le robot, puis réessayez."
     },
     "abort": {
       "already_configured": "Ce compte est déjà configuré",
-      "reauth_successful": "Ré-authentification réussie"
+      "reauth_successful": "Ré-authentification réussie",
+      "reconfigure_successful": "La connexion a été modifiée"
     }
   },
   "entity": {
@@ -36,6 +81,9 @@
       },
       "dirty_water_full": {
         "name": "Réservoir d'eau sale plein"
+      },
+      "water_mop_attached": {
+        "name": "Serpillière installée"
       }
     },
     "select": {
@@ -115,6 +163,18 @@
       },
       "lifespan_round_mop": {
         "name": "Serpillière"
+      },
+      "lifespan_cleaning_solution": {
+        "name": "Solution de nettoyage"
+      },
+      "lifespan_mop_washing_tray": {
+        "name": "Bac de lavage des serpillières"
+      },
+      "lifespan_strainer": {
+        "name": "Crépine"
+      },
+      "lifespan_unit_care": {
+        "name": "Entretien de la station"
       },
       "current_room": {
         "name": "Pièce en cours"
@@ -238,6 +298,18 @@
       "reset_lifespan_round_mop": {
         "name": "Réinitialiser l’usure de la serpillière"
       },
+      "reset_lifespan_cleaning_solution": {
+        "name": "Réinitialiser l’usure de la solution de nettoyage"
+      },
+      "reset_lifespan_mop_washing_tray": {
+        "name": "Réinitialiser l’usure du bac de lavage"
+      },
+      "reset_lifespan_strainer": {
+        "name": "Réinitialiser l’usure de la crépine"
+      },
+      "reset_lifespan_unit_care": {
+        "name": "Réinitialiser l’entretien de la station"
+      },
       "station_wash_mop": {
         "name": "Laver la serpillière"
       },
@@ -298,6 +370,19 @@
       },
       "mop_auto_wash_frequency": {
         "name": "Intervalle de lavage de la serpillière"
+      }
+    },
+    "event": {
+      "cleaning": {
+        "name": "Fin de nettoyage",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "finished": "Terminé",
+              "stopped": "Interrompu"
+            }
+          }
+        }
       }
     }
   },
@@ -366,6 +451,20 @@
           "station": "Station d’auto-vidage"
         }
       }
+    }
+  },
+  "issues": {
+    "experimental_model": {
+      "title": "Modèle yeedi inconnu : {model}",
+      "description": "{name} (classe {model}) n'est pas encore connu de l'intégration. Il fonctionne en mode expérimental : certaines entités peuvent rester indisponibles. Ouvrez une issue sur {url} avec le nom du modèle et les diagnostics de l'intégration, pour qu'il soit ajouté."
+    },
+    "self_hosted_no_robot": {
+      "title": "Le serveur local ne liste aucun robot",
+      "description": "Le serveur {server} ne liste aucun robot. Un robot n'y apparaît qu'une fois connecté à lui : vérifiez que son DNS mène au serveur et qu'il accepte les certificats du serveur (README, Self-hosted server). Rechargez ensuite l'intégration."
+    },
+    "consumable_low": {
+      "title": "{robot} : {component} à {percent} %",
+      "description": "Le robot indique qu'il reste {percent} % pour cette pièce. Remplace-la ou nettoie-la, puis appuie sur son bouton de remise à zéro (page de l'appareil du robot, ou appli yeedi) pour relancer son compteur. Cet avis disparaît alors."
     }
   }
 }
