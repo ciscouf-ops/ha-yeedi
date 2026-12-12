@@ -243,7 +243,7 @@ yeedi robots only send the outline of their rooms now and then, mostly while cle
 
 - [deebot-client](https://github.com/DeebotUniverse/client.py) and the Home Assistant Ecovacs integration, which this integration is built on.
 - [ecovacs-deebot.js](https://github.com/mrbungle64/ecovacs-deebot.js), whose yeedi support documented the login differences.
-- [Bumper](https://github.com/MVladislav/bumper) (MVladislav's fork of bmartin5692/bumper), the self-hosted server the local mode talks to.
+- [Bumper](https://github.com/MVladislav/bumper), maintained by MVladislav (fork of edenhaus/bumper, itself based on bmartin5692/bumper), the self-hosted server the local mode talks to.
 
 ## License
 
