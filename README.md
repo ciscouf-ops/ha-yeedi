@@ -36,10 +36,11 @@ Control your **yeedi** robot vacuum from Home Assistant: start, rooms, zones, su
 | Sep 2025 | yeedi S20 Infinity | ? | omni station | experimental mode |
 | Mar 2026 | yeedi M16 Infinity | `4e64gs` | omni station (auto-empty, mop washing and drying) | ✅ tested by a user (#2) |
 | May 2026 | yeedi S20 Infinity Ultra | ? | omni station | experimental mode |
+| Jun 2026 | yeedi M12 Pro Gen2 | `8a5jkt` | omni station | experimental mode, reported (#13) |
 
 Your robot works, or does not? Please open an issue with the diagnostics file (see [Troubleshooting](#troubleshooting)): a model moves to "tested" as soon as someone confirms it.
 
-Release dates are the first launch found (Europe or US), so they can differ by a few months in your country. "?" means nobody has reported the class yet: these robots are set up in **experimental mode**, from the M16 Infinity base, and some entities may stay unavailable. Please open an issue with the class shown in the log and the diagnostics, so the model can be added. The M12 Max Plus, M12 Pro Gen 2 and C14 Pro Plus are announced but not sold yet.
+Release dates are the first launch found (Europe or US), so they can differ by a few months in your country. "?" means nobody has reported the class yet: these robots are set up in **experimental mode**, from the M16 Infinity base, and some entities may stay unavailable. Please open an issue with the class shown in the log and the diagnostics, so the model can be added. The M12 Max Plus and C14 Pro Plus are announced but not sold yet.
 
 yeedi is an Ecovacs brand: the robots speak the same protocol as the Deebots, but the official Ecovacs integration cannot log into a yeedi account. This integration logs in with the yeedi application identity and reuses [deebot-client](https://github.com/DeebotUniverse/client.py), the library behind the official integration, with the yeedi specifics added (login, model sheets, map discovery).
 
