@@ -26,7 +26,7 @@ Control your **yeedi** robot vacuum from Home Assistant: start, rooms, zones, su
 | May 2022 | yeedi vac 2 pro | `aaxesz` | auto-empty station (optional bundle) | ✅ tested by a user (#8) |
 | 2022 | yeedi mop station pro | `vthpeg`, `zwvyi2` | mop-washing station | declared, not tried yet |
 | Apr 2023 | yeedi Floor 3 Station / Floor 3+ | `t5e5o6`, `kd0una`, `t6kipw`, `u3bsxq`, `rwp09o` | mop-washing station | supported natively by deebot-client |
-| Aug 2023 | yeedi cube | `6r6dbt` | auto-empty station | declared, not tried yet |
+| Aug 2023 | yeedi cube | `6r6dbt` | auto-empty station | ✅ tested by a user (#15), from 0.2.16: rooms and names with `getMapSet_V2`, room cleaning as the app sends it |
 | Mar 2024 | yeedi M12 Pro+ | `6801mm` | omni station | ✅ tested by a user (#6) |
 | Jun 2024 | yeedi C12 / C12 Plus / C12 Pro Plus | ? | charging dock / auto-empty station | experimental mode |
 | Sep 2024 | yeedi C12 Combo | ? | auto-empty station + stick vacuum | experimental mode |
@@ -214,7 +214,7 @@ yeedi robots only send the outline of their rooms now and then, mostly while cle
 
 ## Known limitations
 
-- Only the yeedi vac max, the yeedi vac station, the yeedi M16 Infinity, the yeedi M12 Pro+ and the yeedi 2 hybrid have been tested. Other models may expose different settings or report their map differently.
+- Only the yeedi vac max, the yeedi vac station, the yeedi vac 2 pro, the yeedi cube, the yeedi M16 Infinity, the yeedi M12 Pro+ and the yeedi 2 hybrid have been tested. Other models may expose different settings or report their map differently.
 - Room names are the generic ones reported by the robot (Living room, Bedroom…). Custom names from the yeedi app are not available through the cloud API.
 - The walls and floor behind the rooms are the robot's map image, fetched when a card shows the map and after a cleaning; a robot that does not answer the image requests, or whose image has no wall (yeedi vac max: it only says where the robot went), only gets the outline of its rooms. The robot cuts the outline of a large room at about 2048 characters; such a room is rebuilt from the robot's map image when it can be, else closed with a right angle (#5).
 - The remaining time is an estimate: it starts from the room areas (1.2 min/m²) and improves with each cleaning, as the integration learns how long each room takes. A zone cleaning is estimated from its area, for one pass.
