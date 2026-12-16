@@ -26,7 +26,7 @@ Control your **yeedi** robot vacuum from Home Assistant: start, rooms, zones, su
 | May 2022 | yeedi vac 2 pro | `aaxesz` | auto-empty station (optional bundle) | ✅ tested by a user (#8) |
 | 2022 | yeedi mop station pro | `vthpeg`, `zwvyi2` | mop-washing station | declared, not tried yet |
 | Apr 2023 | yeedi Floor 3 Station / Floor 3+ | `t5e5o6`, `kd0una`, `t6kipw`, `u3bsxq`, `rwp09o` | mop-washing station | supported natively by deebot-client |
-| Aug 2023 | yeedi cube | `6r6dbt` | auto-empty station | ✅ tested by a user (#15), from 0.2.16: rooms and names with `getMapSet_V2`, room cleaning as the app sends it |
+| Aug 2023 | yeedi cube | `6r6dbt` | auto-empty station | ✅ tested by a user (#15, from 0.2.16) |
 | Mar 2024 | yeedi M12 Pro+ | `6801mm` | omni station | ✅ tested by a user (#6) |
 | Jun 2024 | yeedi C12 / C12 Plus / C12 Pro Plus | ? | charging dock / auto-empty station | experimental mode |
 | Sep 2024 | yeedi C12 Combo | ? | auto-empty station + stick vacuum | experimental mode |
