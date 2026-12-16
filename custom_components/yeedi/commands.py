@@ -223,11 +223,22 @@ _NOT_SUPPORTED = 20003
 _UNKNOWN_TYPE = 20011  # a clean_V2 content type the robot does not know
 
 
+def _no_answer(response: dict[str, Any]) -> bool:
+    """``{"ret": "ok", "resp": None}``: the cloud relayed the command, the robot sent
+    nothing back. The yeedi cube (6r6dbt, issue #15) answers so to every command it
+    does not know (getMapSet, getMajorMap, stationAction), where other robots refuse
+    with a code: taken as "not supported", so that the fallbacks run there too.
+    """
+    return response.get("ret") == "ok" and "resp" in response and response["resp"] is None
+
+
 def _not_supported(
     response: dict[str, Any], codes: tuple[int, ...] = (_NOT_SUPPORTED,)
 ) -> bool:
     if response.get("ret") != "ok":
         return False
+    if _no_answer(response):
+        return True
     resp = response.get("resp", response)
     body = resp.get("body") if isinstance(resp, dict) else None
     return isinstance(body, dict) and body.get("code") in codes
@@ -258,7 +269,13 @@ class _WithFallback:
     def _handle_response(
         self, event_bus: EventBus, response: dict[str, Any]
     ) -> HandlingResult:
-        result = super()._handle_response(event_bus, response)  # type: ignore[misc]
+        if _no_answer(response):
+            # Nothing for deebot-client to parse (it would log an error): the robot
+            # does not know the command, the fallback is what it needs.
+            result = HandlingResult(HandlingState.FAILED)
+            _LOGGER.debug('"%s": no answer from the robot, using the fallback', self.NAME)
+        else:
+            result = super()._handle_response(event_bus, response)  # type: ignore[misc]
         if (
             result.state == HandlingState.FAILED
             and _not_supported(response, self._FALLBACK_CODES)

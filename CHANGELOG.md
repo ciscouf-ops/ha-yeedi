@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.16 (in progress)
+
+### yeedi cube (#15)
+- **A command the robot leaves unanswered now runs its fallback.** The yeedi cube answers `{"ret": "ok", "resp": null}` to the commands it does not know, where other robots refuse with a code ("rcp not support"): the fallbacks never ran there, and deebot-client logged "Could not parse" instead. Such an answer is now taken as "not supported": the station is emptied with `setAutoEmpty act:start` (the yeedi vac station way) and a cleaning sent with `clean_V2` goes on with `clean`, at once instead of after the 25-second check. Only the cube has been seen answering so far.
+
 ## 0.2.15
 
 ### Rooms and zones while the robot is paused (#9)
