@@ -325,6 +325,22 @@ class _WithFallback:
         return result
 
 
+class GetMapSetOrV2(_WithFallback, GetMapSet):
+    """``getMapSet``, or ``getMapSet_V2`` when the robot leaves it unanswered.
+
+    For the yeedi declared on a best-effort basis: the cube (issue #15) left
+    ``getMapSet`` unanswered and only gave its rooms to ``getMapSet_V2``. The robots
+    that answer ``getMapSet`` (vac max, vac station, vac 2 pro) are not affected.
+    """
+
+    def __init__(self, mid: str, type: MapSetType | str = MapSetType.ROOMS) -> None:  # noqa: A002
+        super().__init__(mid, type)
+        self._mid, self._type = mid, type
+
+    def _fallback(self) -> Command:
+        return GetYeediMapSetV2(self._mid, self._type)
+
+
 def as_sent[C: Clean](command: C) -> C:
     """The cleaning command with its action kept as given (fallbacks included).
 

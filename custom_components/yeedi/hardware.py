@@ -54,7 +54,6 @@ from deebot_client.commands.json.fan_speed import GetFanSpeed, SetFanSpeed
 from deebot_client.commands.json.life_span import GetLifeSpan, ResetLifeSpan
 from deebot_client.commands.json.map import (
     GetMajorMap,
-    GetMapSet,
     GetMinorMap,
     SetMajorMap,
 )
@@ -118,6 +117,7 @@ from .commands import (
     GetCleanInfoV2Job,
     GetLifeSpanOrEach,
     GetMapInfoV2,
+    GetMapSetOrV2,
     GetMapTraceOrInfo,
     GetYeediMapSetV2,
     PlanSpotAreaV2,
@@ -166,9 +166,10 @@ def yeedi_950_capabilities(
 
     With ``clean_v2_first`` cleaning is sent with ``clean_V2`` first, then ``clean`` if
     the robot does not know it: some robots answer "ok" to ``clean`` and do nothing.
-    With ``map_set_v2`` the rooms (ids and names) are asked with ``getMapSet_V2``, the
-    only form some robots answer (the yeedi cube); their outlines still come with
-    ``onMapInfo_V2``. With ``round_mop`` the mop pad is among the consumables. With
+    The rooms (ids and names) are asked with ``getMapSet``, then ``getMapSet_V2`` if the
+    robot leaves it unanswered; with ``map_set_v2`` ``getMapSet_V2`` comes first, the
+    only form some robots answer (the yeedi cube). Their outlines come with
+    ``onMapInfo_V2`` either way. With ``round_mop`` the mop pad is among the consumables. With
     ``plain_spot_area`` a room cleaning is ``clean_V2`` ``spotArea`` with the type and
     the rooms alone, as the yeedi app sends it to the cube (issue #15): the full
     payload of ``PlanSpotAreaV2`` (the vac 2 pro way) is answered "ok" and ignored.
@@ -176,7 +177,7 @@ def yeedi_950_capabilities(
     components = [LifeSpan.BRUSH, LifeSpan.FILTER, LifeSpan.SIDE_BRUSH]
     if round_mop:
         components.append(LifeSpan.ROUND_MOP)
-    map_set = GetYeediMapSetV2 if map_set_v2 else GetMapSet
+    map_set = GetYeediMapSetV2 if map_set_v2 else GetMapSetOrV2
     return StaticDeviceInfo(
         DataType.JSON,
         Capabilities(
@@ -367,12 +368,17 @@ def _on_t90_omni(
             for command in caps.state.get
         ],
     )
+    # The rooms with ha-yeedi's reader: the T90 asks them with getMapSet_V2 (at start
+    # and on every onMapSet_V2), and a yeedi may answer 9 fields per room, as the cube
+    # does (issue #15), where deebot-client knows 10 to 12; those are left to it.
+    map_ = replace(caps.map, set=CapabilityExecute(GetYeediMapSetV2))
     return replace(
         info,
         capabilities=replace(
             caps,
             clean=replace(caps.clean, action=action),
             life_span=life_span,
+            map=map_,
             state=state,
             station=station,
         ),

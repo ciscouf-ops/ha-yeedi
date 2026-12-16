@@ -180,3 +180,43 @@ def test_cube_rooms_with_nine_fields_give_their_names() -> None:
     assert names[3] == "Corridor"  # no name in the app: type 12
     assert names[5] == ""  # type 16, unknown: the card shows its number
     assert len(names) == 12
+
+
+def test_declared_robots_fall_back_to_get_map_set_v2_when_unanswered() -> None:
+    """A yeedi declared on a best-effort basis (vac 2, mop station): getMapSet first,
+    getMapSet_V2 if the robot leaves it unanswered, as the cube did (#15)."""
+    from deebot_client.events.map import MapSetType
+    from deebot_client.message import HandlingState
+
+    from custom_components.yeedi.commands import GetMapSetOrV2
+
+    from .conftest import FakeEventBus
+
+    register_yeedi_models()
+    caps = dc_hardware._DEVICES["9t30w8"].capabilities  # noqa: SLF001
+    command = caps.map.set.execute("1", MapSetType.ROOMS)
+    assert isinstance(command, GetMapSetOrV2) and command.NAME == "getMapSet"
+    result = command._handle_response(FakeEventBus(), {"ret": "ok", "resp": None, "id": "x", "payloadType": "j"})
+    assert result.state == HandlingState.SUCCESS
+    (fallback,) = result.requested_commands
+    assert fallback.NAME == "getMapSet_V2"
+    assert fallback._args == {"mid": "1", "type": "ar"}
+    # And after getMapInfo_V2, the same first command.
+    (get_info,) = caps.map.rooms.get
+    chained = get_info._handle_response(
+        FakeEventBus(),
+        {"ret": "ok", "resp": {"header": {}, "body": {"code": 0, "data": {"mid": "1"}}}},
+    )
+    assert chained.requested_commands[0].NAME == "getMapSet"
+
+
+def test_experimental_and_t90_robots_read_rooms_with_the_yeedi_reader() -> None:
+    """Unknown models (M16 base) and the M12 Pro+ read 9-field rooms too."""
+    from deebot_client.events.map import MapSetType
+
+    from custom_components.yeedi.commands import GetYeediMapSetV2
+
+    register_yeedi_models()
+    for class_ in ("4e64gs", "6801mm"):
+        caps = dc_hardware._DEVICES[class_].capabilities  # noqa: SLF001
+        assert isinstance(caps.map.set.execute("1", MapSetType.ROOMS), GetYeediMapSetV2)
