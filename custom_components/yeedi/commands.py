@@ -60,8 +60,9 @@ class GetMapInfoV2(JsonCommandWithMessageHandling, MessageBodyDataDict):
 
     NAME = "getMapInfo_V2"
 
-    def __init__(self) -> None:
+    def __init__(self, map_set: type[GetMapSet] = GetMapSet) -> None:
         super().__init__({"type": "0"})
+        self._map_set = map_set  # the rooms are asked with it once the map id is known
 
     @classmethod
     def _handle_body(cls, event_bus: EventBus, body: dict[str, Any]) -> HandlingResult:
@@ -95,7 +96,7 @@ class GetMapInfoV2(JsonCommandWithMessageHandling, MessageBodyDataDict):
         result = super()._handle_response(event_bus, response)
         if result.state == HandlingState.SUCCESS and result.args:
             result.requested_commands.append(
-                GetMapSet(result.args["map_id"], MapSetType.ROOMS)
+                self._map_set(result.args["map_id"], MapSetType.ROOMS)
             )
         return result
 

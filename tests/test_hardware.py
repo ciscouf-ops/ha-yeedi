@@ -87,3 +87,51 @@ def test_vac_max_has_no_multi_map() -> None:
     register_yeedi_models()
     assert dc_hardware._DEVICES["04z443"].capabilities.map.multi_state is None  # noqa: SLF001
     assert dc_hardware._DEVICES["aaxesz"].capabilities.map.multi_state is not None  # noqa: SLF001
+
+
+def test_cube_asks_its_rooms_with_get_map_set_v2() -> None:
+    """The yeedi cube (#15) leaves getMapSet unanswered: its rooms come from getMapSet_V2,
+    at start (after getMapInfo_V2) and whenever it pushes onMapSet_V2."""
+    from deebot_client.events import LifeSpan
+    from deebot_client.events.map import MapSetType
+    from deebot_client.message import HandlingState
+    from deebot_client.messages.json import MESSAGES
+
+    from custom_components.yeedi.commands import GetMapTraceOrInfo
+
+    from .conftest import FakeEventBus
+
+    register_yeedi_models()
+    caps = dc_hardware._DEVICES["6r6dbt"].capabilities  # noqa: SLF001
+    assert caps.map.set.execute("100000001", MapSetType.ROOMS).NAME == "getMapSet_V2"
+    (get_info,) = caps.map.rooms.get
+    result = get_info._handle_response(
+        FakeEventBus(),
+        {"ret": "ok", "resp": {"header": {}, "body": {"code": 0, "data": {"mid": "100000001"}}}},
+    )
+    assert result.state == HandlingState.SUCCESS
+    (follow_up,) = result.requested_commands
+    assert follow_up.NAME == "getMapSet_V2"
+    assert follow_up._args == {"mid": "100000001", "type": "ar"}
+    # The other yeedi keep getMapSet (the vac 2 pro answers it, #9).
+    other = dc_hardware._DEVICES["aaxesz"].capabilities  # noqa: SLF001
+    assert other.map.set.execute("1", MapSetType.ROOMS).NAME == "getMapSet"
+    # The cube has a mop pad among its consumables; the vac 2 pro has not.
+    assert LifeSpan.ROUND_MOP in caps.life_span.types
+    assert LifeSpan.ROUND_MOP not in other.life_span.types
+    # The trace the cube and the vac 2 pro push is read by ha-yeedi's reader.
+    assert MESSAGES["onMapTrace"] is GetMapTraceOrInfo
+
+
+def test_pushed_trace_with_info_is_accepted() -> None:
+    """onMapTrace_V2 as the cube pushes it (#15): no "Could not parse"."""
+    from deebot_client.message import HandlingState
+
+    from custom_components.yeedi.commands import GetMapTraceOrInfo
+
+    from .conftest import FakeEventBus
+
+    data = {"mid": "100000001", "batid": "plcfcj", "type": "0", "serial": 1, "index": 0,
+            "infoSize": 13, "info": "XQAABAANAAAAAC2WwEIAXv+ORhXbPvlSbkA="}
+    result = GetMapTraceOrInfo.handle(FakeEventBus(), {"header": {}, "body": {"data": data}})
+    assert result.state == HandlingState.SUCCESS

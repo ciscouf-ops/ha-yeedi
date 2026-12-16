@@ -55,6 +55,7 @@ from deebot_client.commands.json.life_span import GetLifeSpan, ResetLifeSpan
 from deebot_client.commands.json.map import (
     GetMajorMap,
     GetMapSet,
+    GetMapSetV2,
     GetMinorMap,
     SetMajorMap,
 )
@@ -156,12 +157,21 @@ def yeedi_950_capabilities(
     act_start: bool = False,
     clean_v2_first: bool = False,
     multi_map: bool = True,
+    map_set_v2: bool = False,
+    round_mop: bool = False,
 ) -> StaticDeviceInfo:
     """Return the capabilities of a Yeedi 950-type robot.
 
     With ``clean_v2_first`` cleaning is sent with ``clean_V2`` first, then ``clean`` if
     the robot does not know it: some robots answer "ok" to ``clean`` and do nothing.
+    With ``map_set_v2`` the rooms (ids and names) are asked with ``getMapSet_V2``, the
+    only form some robots answer (the yeedi cube); their outlines still come with
+    ``onMapInfo_V2``. With ``round_mop`` the mop pad is among the consumables.
     """
+    components = [LifeSpan.BRUSH, LifeSpan.FILTER, LifeSpan.SIDE_BRUSH]
+    if round_mop:
+        components.append(LifeSpan.ROUND_MOP)
+    map_set = GetMapSetV2 if map_set_v2 else GetMapSet
     return StaticDeviceInfo(
         DataType.JSON,
         Capabilities(
@@ -203,15 +213,15 @@ def yeedi_950_capabilities(
                 ),
             ),
             life_span=CapabilityLifeSpan(
-                types=(LifeSpan.BRUSH, LifeSpan.FILTER, LifeSpan.SIDE_BRUSH),
+                types=tuple(components),
                 event=LifeSpanEvent,
-                get=[
-                    GetLifeSpan([LifeSpan.BRUSH, LifeSpan.FILTER, LifeSpan.SIDE_BRUSH])
-                ],
+                get=[GetLifeSpan(components)],
                 reset=ResetLifeSpan,
             ),
             map=CapabilityMap(
-                cached_info=CapabilityEvent(CachedMapInfoEvent, [GetMapInfoV2()]),
+                cached_info=CapabilityEvent(
+                    CachedMapInfoEvent, [GetMapInfoV2(map_set=map_set)]
+                ),
                 changed=CapabilityEvent(MapChangedEvent, []),
                 clear=CapabilityExecute(ClearMap),
                 major=CapabilitySet(MajorMapEvent, [GetMajorMap()], SetMajorMap),
@@ -225,8 +235,8 @@ def yeedi_950_capabilities(
                 ),
                 position=CapabilityEvent(PositionsEvent, [GetPos()]),
                 relocation=CapabilityExecute(SetRelocationState),
-                rooms=CapabilityEvent(RoomsEvent, [GetMapInfoV2()]),
-                set=CapabilityExecute(GetMapSet),
+                rooms=CapabilityEvent(RoomsEvent, [GetMapInfoV2(map_set=map_set)]),
+                set=CapabilityExecute(map_set),
                 trace=CapabilityEvent(
                     MapTraceEvent, [GetMapTraceOrInfo()]
                 ),
@@ -295,6 +305,14 @@ _EMPTY_WITH_ACT = {"mnx7f4"}
 # after it on the same protocol get the same order (vac 2, sold with the vac 2 pro, and
 # the cube): if one of them does not know clean_V2, ``clean`` is sent instead.
 _CLEAN_V2_FIRST = {"aaxesz", "9t30w8", "6r6dbt"}
+# Robots that only give their rooms (ids and names) to ``getMapSet_V2``: the yeedi cube
+# (issue #15) leaves ``getMapSet`` unanswered, and pushes ``onMapSet_V2`` like the
+# recent DEEBOTs; its outlines come with ``onMapInfo_V2`` as on the other yeedi. The
+# vac 2 pro pushes ``onMapSet_V2`` too but answers ``getMapSet`` (issue #9 logs).
+_MAP_SET_V2 = {"6r6dbt"}
+# Robots with a mop pad among their consumables (the cube answers ``roundMop`` in
+# ``getLifeSpan`` without being asked, issue #15).
+_ROUND_MOP = {"6r6dbt"}
 # Robots without the yeedi "mop only" setting (setMopMute answered errno 500 on the
 # vac 2 pro, issue #9): the suction has no "mop only" level there.
 NO_MOP_ONLY = {"aaxesz"}
@@ -427,6 +445,11 @@ def register_yeedi_models() -> None:
     from deebot_client.messages.json import MESSAGES  # noqa: PLC0415
 
     MESSAGES[OnYeediMapInfoV2.NAME] = OnYeediMapInfoV2
+    # The trace the vac 2 pro and the cube push (``onMapTrace_V2``, with ``info`` /
+    # ``infoSize``) is read by deebot-client's ``getMapTrace`` reader, which does not
+    # know that form (a warning at every refresh, issues #9 and #15): read it as the
+    # answer to ``getMapTrace`` is, and left aside.
+    MESSAGES["onMapTrace"] = GetMapTraceOrInfo
     for model, (_name, dock) in YEEDI_MODELS.items():
         if model not in hardware._DEVICES:  # noqa: SLF001
             hardware._DEVICES[model] = (  # noqa: SLF001
@@ -437,6 +460,8 @@ def register_yeedi_models() -> None:
                     act_start=model in _EMPTY_WITH_ACT,
                     clean_v2_first=model in _CLEAN_V2_FIRST,
                     multi_map=model not in _NO_MULTI_MAP,
+                    map_set_v2=model in _MAP_SET_V2,
+                    round_mop=model in _ROUND_MOP,
                 )
             )
         hardware._NOT_FOUND.discard(model)  # noqa: SLF001

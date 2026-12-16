@@ -3,6 +3,9 @@
 ## 0.2.16 (in progress)
 
 ### yeedi cube (#15)
+- **Rooms of the yeedi cube asked with `getMapSet_V2`.** The cube leaves `getMapSet` unanswered and pushes `onMapSet_V2` like the recent DEEBOTs: its room list, with the names given in the app, only comes with `getMapSet_V2`, while its outlines arrive with `onMapInfo_V2` as on the other yeedi. The card showed the rooms without names, and a room cleaning was sent with ids the robot may not know. Only the cube changes; the vac 2 pro pushes `onMapSet_V2` too but answers `getMapSet` (#9).
+- **Mop pad among the cube's consumables** (`roundMop`, which it reports in `getLifeSpan`): lifespan sensor and reset button, as on the M12 Pro+.
+- **No more "Could not parse getMapTrace" on the trace the robot pushes.** The vac 2 pro and the cube push `onMapTrace_V2` with `info` / `infoSize`, which deebot-client read with its `getMapTrace` reader (a warning at every map refresh, #9 and #15). 0.2.15 only accepted that form as the answer to the command; the pushed message is now read the same way.
 - **A command the robot leaves unanswered now runs its fallback.** The yeedi cube answers `{"ret": "ok", "resp": null}` to the commands it does not know, where other robots refuse with a code ("rcp not support"): the fallbacks never ran there, and deebot-client logged "Could not parse" instead. Such an answer is now taken as "not supported": the station is emptied with `setAutoEmpty act:start` (the yeedi vac station way) and a cleaning sent with `clean_V2` goes on with `clean`, at once instead of after the 25-second check. Only the cube has been seen answering so far.
 
 ## 0.2.15
