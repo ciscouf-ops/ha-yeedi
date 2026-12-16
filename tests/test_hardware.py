@@ -93,6 +93,7 @@ def test_cube_asks_its_rooms_with_get_map_set_v2() -> None:
     """The yeedi cube (#15) leaves getMapSet unanswered: its rooms come from getMapSet_V2,
     at start (after getMapInfo_V2) and whenever it pushes onMapSet_V2."""
     from deebot_client.events import LifeSpan
+    from deebot_client.models import CleanMode
     from deebot_client.events.map import MapSetType
     from deebot_client.message import HandlingState
     from deebot_client.messages.json import MESSAGES
@@ -104,6 +105,15 @@ def test_cube_asks_its_rooms_with_get_map_set_v2() -> None:
     register_yeedi_models()
     caps = dc_hardware._DEVICES["6r6dbt"].capabilities  # noqa: SLF001
     assert caps.map.set.execute("100000001", MapSetType.ROOMS).NAME == "getMapSet_V2"
+    # A room cleaning as the app sends it to the cube: type and rooms, nothing else.
+    room = caps.clean.action.area(CleanMode.SPOT_AREA, [4], 1)
+    assert room.NAME == "clean_V2"
+    assert room._args == {"act": "start", "content": {"type": "spotArea", "value": "4"}}
+    two = caps.clean.action.area(CleanMode.SPOT_AREA, [4, 7], 2)
+    assert two._args["content"] == {"type": "spotArea", "value": "4,7", "count": 2}
+    # The vac 2 pro keeps the full payload it needs (#9).
+    pro = dc_hardware._DEVICES["aaxesz"].capabilities.clean.action.area(CleanMode.SPOT_AREA, [4], 1)  # noqa: SLF001
+    assert pro._args["content"]["donotClean"] == "" and pro._args["router"] == "plan"
     (get_info,) = caps.map.rooms.get
     result = get_info._handle_response(
         FakeEventBus(),
@@ -135,3 +145,38 @@ def test_pushed_trace_with_info_is_accepted() -> None:
             "infoSize": 13, "info": "XQAABAANAAAAAC2WwEIAXv+ORhXbPvlSbkA="}
     result = GetMapTraceOrInfo.handle(FakeEventBus(), {"header": {}, "body": {"data": data}})
     assert result.state == HandlingState.SUCCESS
+
+
+# getMapSet_V2 as the cube answered it (debug log of issue #15): 9 fields per room.
+CUBE_SUBSETS = (
+    "XQAABAAZAwAAAC2WwEHwYhHYORVb9ntoT9dnw3rjVByWym4y4zTzCDH2fRj0ZaON0bHraalhmrD0B5T47WIRz/"
+    "KnlOvYOcaTFJfwOHTLaYM0KIC1bRdgHIwAUE8nCiLBLtEdY/eJHnUqrxC87CC/vLPBNq4qvD/xsA/E1dIqQIlIgUBq"
+    "55apVky7F8CguOl99H8Xk9Lt159Qe2oT3V39Zb8sYZGjWAoCNEXX5vk3QCM3OBHtKLdxUIIgYz2uBsA31e3dOPJpt"
+    "iyv/mc/IRGPkqP6ZUroL+0uRVob6Mg+6CUW9vMChsUEHRGQAcedsQGA8uSAmWmbl0+NwVfBWjejuUtIy/qzKTGBDse"
+    "Mlx6G4t0E8KokYUf9UXF/Xp2VHMgzs/du6fh3VdnVYLe7shtPfh4oQv5ssaT6wtgb3iSnoA=="
+)
+
+
+def test_cube_rooms_with_nine_fields_give_their_names() -> None:
+    """The cube's rooms: the app's name, or the type's name for a room without one."""
+    from deebot_client.events import RoomsEvent
+    from deebot_client.message import HandlingState
+
+    from custom_components.yeedi.commands import GetYeediMapSetV2
+
+    from .conftest import FakeEventBus
+
+    bus = FakeEventBus()
+    body = {"code": 0, "msg": "ok", "data": {"mid": "100000001", "type": "ar", "batid": "kqfexb",
+                                             "serial": 1, "index": 1, "subsets": CUBE_SUBSETS}}
+    result = GetYeediMapSetV2("100000001").handle(bus, {"header": {}, "body": body})
+    assert result.state == HandlingState.SUCCESS
+    assert not result.requested_commands  # no getMapSubSet: the outlines come with onMapInfo_V2
+    (event,) = [e for e in bus.notified if isinstance(e, RoomsEvent)]
+    names = {room.id: room.name for room in event.rooms}
+    assert names[0] == "Salle de bains1"
+    assert names[7] == "Cuisine1"
+    assert names[8] == "Vestiaire1"  # type 15: custom name
+    assert names[3] == "Corridor"  # no name in the app: type 12
+    assert names[5] == ""  # type 16, unknown: the card shows its number
+    assert len(names) == 12

@@ -35,13 +35,13 @@ from deebot_client.commands.json.common import (
     JsonCommandWithMessageHandling,
 )
 from deebot_client.commands.json.life_span import GetLifeSpan
-from deebot_client.commands.json.map import GetMapSet, GetMapTrace
-from deebot_client.events import LifeSpan, MapSetType
+from deebot_client.commands.json.map import GetMapSet, GetMapSetV2, GetMapSubSet, GetMapTrace
+from deebot_client.events import LifeSpan, MapSetType, RoomsEvent
 from deebot_client.events.base import Event
 from deebot_client.events.map import CachedMapInfoEvent, Map, MapSubsetEvent
 from deebot_client.message import HandlingResult, HandlingState, MessageBodyDataDict
 from deebot_client.messages.json.map import OnMapInfoV2
-from deebot_client.models import CleanAction
+from deebot_client.models import Room, CleanAction
 from deebot_client.rs.map import RotationAngle
 from deebot_client.rs.util import decompress_base64_data
 
@@ -186,6 +186,42 @@ class OnYeediMapInfoV2(OnMapInfoV2):
             return HandlingResult.analyse()
         for room_id, coordinates in outlines.items():
             event_bus.notify(MapSubsetEvent(room_id, MapSetType.ROOMS, coordinates))
+        return HandlingResult.success()
+
+
+class GetYeediMapSetV2(GetMapSetV2):
+    """``getMapSet_V2`` as the yeedi cube answers it (issue #15).
+
+    Its rooms come as lists of 9 fields, ``[id, name, type, ..., x, y, ...]``, where
+    deebot-client knows the 10-, 11- and 12-field forms of the DEEBOTs and otherwise
+    asks for each room with ``getMapSubSet`` (which fails: no ``msid``). The name is
+    the one given in the app; a room without one gets the name of its type (6 is a
+    bathroom, 5 a kitchen...), as deebot-client does for the older robots. The
+    outlines come with ``onMapInfo_V2``, read by ``OnYeediMapInfoV2``.
+    """
+
+    NAME = "getMapSet_V2"
+
+    @classmethod
+    def _handle_rooms_subsets(
+        cls,
+        event_bus: EventBus,
+        data: dict[str, Any],
+        subsets: list[list[str]],
+        map_id: str,
+    ) -> HandlingResult:
+        if not subsets or len(subsets[0]) != 9:
+            return super()._handle_rooms_subsets(event_bus, data, subsets, map_id)
+        rooms = []
+        for subset in subsets:
+            name = str(subset[1] or "").strip()
+            if not name:
+                try:
+                    name = GetMapSubSet._ROOM_NUM_TO_NAME.get(int(subset[2]), "")  # noqa: SLF001
+                except (TypeError, ValueError):
+                    name = ""
+            rooms.append(Room(name, int(subset[0]), ""))
+        event_bus.notify(RoomsEvent(map_id, rooms))
         return HandlingResult.success()
 
 

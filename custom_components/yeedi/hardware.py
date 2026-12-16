@@ -55,7 +55,6 @@ from deebot_client.commands.json.life_span import GetLifeSpan, ResetLifeSpan
 from deebot_client.commands.json.map import (
     GetMajorMap,
     GetMapSet,
-    GetMapSetV2,
     GetMinorMap,
     SetMajorMap,
 )
@@ -111,6 +110,7 @@ from deebot_client.hardware import cgkjbx as _deebot_t90_pro_omni
 
 from .commands import (
     CleanAreaOrCleanAreaV2,
+    CleanAreaV2OrCleanArea,
     CleanOrCleanV2,
     CleanV2OrClean,
     EmptyDustbin,
@@ -119,6 +119,7 @@ from .commands import (
     GetLifeSpanOrEach,
     GetMapInfoV2,
     GetMapTraceOrInfo,
+    GetYeediMapSetV2,
     PlanSpotAreaV2,
     SpotAreaOrFreeCleanV2,
     OnYeediMapInfoV2,
@@ -159,6 +160,7 @@ def yeedi_950_capabilities(
     multi_map: bool = True,
     map_set_v2: bool = False,
     round_mop: bool = False,
+    plain_spot_area: bool = False,
 ) -> StaticDeviceInfo:
     """Return the capabilities of a Yeedi 950-type robot.
 
@@ -166,12 +168,15 @@ def yeedi_950_capabilities(
     the robot does not know it: some robots answer "ok" to ``clean`` and do nothing.
     With ``map_set_v2`` the rooms (ids and names) are asked with ``getMapSet_V2``, the
     only form some robots answer (the yeedi cube); their outlines still come with
-    ``onMapInfo_V2``. With ``round_mop`` the mop pad is among the consumables.
+    ``onMapInfo_V2``. With ``round_mop`` the mop pad is among the consumables. With
+    ``plain_spot_area`` a room cleaning is ``clean_V2`` ``spotArea`` with the type and
+    the rooms alone, as the yeedi app sends it to the cube (issue #15): the full
+    payload of ``PlanSpotAreaV2`` (the vac 2 pro way) is answered "ok" and ignored.
     """
     components = [LifeSpan.BRUSH, LifeSpan.FILTER, LifeSpan.SIDE_BRUSH]
     if round_mop:
         components.append(LifeSpan.ROUND_MOP)
-    map_set = GetMapSetV2 if map_set_v2 else GetMapSet
+    map_set = GetYeediMapSetV2 if map_set_v2 else GetMapSet
     return StaticDeviceInfo(
         DataType.JSON,
         Capabilities(
@@ -185,7 +190,8 @@ def yeedi_950_capabilities(
                 # clean, or clean_V2 on a robot that only knows the latter
                 # (clean_V2 first on the robots of _CLEAN_V2_FIRST).
                 action=CapabilityCleanAction(
-                    command=CleanV2OrClean, area=PlanSpotAreaV2
+                    command=CleanV2OrClean,
+                    area=CleanAreaV2OrCleanArea if plain_spot_area else PlanSpotAreaV2,
                 )
                 if clean_v2_first
                 else CapabilityCleanAction(
@@ -310,6 +316,10 @@ _CLEAN_V2_FIRST = {"aaxesz", "9t30w8", "6r6dbt"}
 # recent DEEBOTs; its outlines come with ``onMapInfo_V2`` as on the other yeedi. The
 # vac 2 pro pushes ``onMapSet_V2`` too but answers ``getMapSet`` (issue #9 logs).
 _MAP_SET_V2 = {"6r6dbt"}
+# Robots that take a room cleaning as the app sends it to them, ``clean_V2`` with
+# ``{"type": "spotArea", "value": "<rooms>"}`` and nothing else (issue #15, debug log
+# of the app): the cube answers "ok" to the full payload of the vac 2 pro and stays put.
+_PLAIN_SPOT_AREA = {"6r6dbt"}
 # Robots with a mop pad among their consumables (the cube answers ``roundMop`` in
 # ``getLifeSpan`` without being asked, issue #15).
 _ROUND_MOP = {"6r6dbt"}
@@ -462,6 +472,7 @@ def register_yeedi_models() -> None:
                     multi_map=model not in _NO_MULTI_MAP,
                     map_set_v2=model in _MAP_SET_V2,
                     round_mop=model in _ROUND_MOP,
+                    plain_spot_area=model in _PLAIN_SPOT_AREA,
                 )
             )
         hardware._NOT_FOUND.discard(model)  # noqa: SLF001
