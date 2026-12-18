@@ -2,6 +2,9 @@
 
 ## 0.2.16 (in progress)
 
+### yeedi M12 Pro Gen2 (#13)
+- **Known model**, class `8a5jkt`, on the M16 Infinity base (DEEBOT T90 Omni): tested by a user on firmware 1.13.0, every setting of the app works. It no longer starts in experimental mode.
+
 ### yeedi cube (#15)
 - **Room names of the yeedi cube.** The cube leaves `getMapSet` unanswered and pushes `onMapSet_V2` like the recent DEEBOTs: its room list only comes with `getMapSet_V2`, while its outlines arrive with `onMapInfo_V2` as on the other yeedi. It answers with 9 fields per room, a form deebot-client does not know (it knows 10 to 12, and otherwise asks for each room with `getMapSubSet`, which fails): ha-yeedi reads it, with the name given in the app, or the name of the room's type (bathroom, kitchen...) for a room without one. Only the cube changes; the vac 2 pro pushes `onMapSet_V2` too but answers `getMapSet` (#9).
 - **Room cleaning on the yeedi cube.** The cube answered "ok" to the room command and stayed on its dock. Its app sends `clean_V2` with `{"type": "spotArea", "value": "<rooms>"}` and nothing else (debug log of #15): the cube now gets that, instead of the full payload the vac 2 pro needs (`count`, `donotClean`, `mode`, `router`), which it ignores. Two passes are sent as `count`, as on the other robots; not checked on the cube yet.

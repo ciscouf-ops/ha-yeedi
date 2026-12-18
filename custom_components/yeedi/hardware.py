@@ -432,7 +432,10 @@ def experimental_device_info() -> StaticDeviceInfo:
     )
 
 
-_BASED_ON = {"4e64gs": _m16_infinity, "6801mm": _m12_pro_plus}
+# The M12 Pro Gen2 (class 8a5jkt, firmware 1.13.0, issue #13) answers like the M16
+# Infinity: getCachedMapInfo, getMapSet_V2, quiet suction, water 0-50; every setting
+# of the app works on that base, nothing to narrow.
+_BASED_ON = {"4e64gs": _m16_infinity, "6801mm": _m12_pro_plus, "8a5jkt": _m16_infinity}
 YEEDI_MODELS: dict[str, tuple[str, str]] = {
     "04z443": ("yeedi vac max", "empty"),  # station sold separately: entities behind the option
     "h041es": ("yeedi vac hybrid", "empty"),
@@ -447,6 +450,8 @@ YEEDI_MODELS: dict[str, tuple[str, str]] = {
     "4e64gs": ("yeedi M16 Infinity", "empty"),
     # Checked on a real robot (firmware 1.70.0, omni station): see _m12_pro_plus.
     "6801mm": ("yeedi M12 Pro+", "empty"),
+    # Checked on a real robot (firmware 1.13.0, issue #13), on the M16 Infinity base.
+    "8a5jkt": ("yeedi M12 Pro Gen2", "empty"),
 }
 
 

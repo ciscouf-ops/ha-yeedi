@@ -220,3 +220,13 @@ def test_experimental_and_t90_robots_read_rooms_with_the_yeedi_reader() -> None:
     for class_ in ("4e64gs", "6801mm"):
         caps = dc_hardware._DEVICES[class_].capabilities  # noqa: SLF001
         assert isinstance(caps.map.set.execute("1", MapSetType.ROOMS), GetYeediMapSetV2)
+
+
+def test_m12_pro_gen2_is_known_on_the_m16_base() -> None:
+    """The M12 Pro Gen2 (8a5jkt, #13) answers like the M16: same sheet, no longer experimental."""
+    register_yeedi_models()
+    gen2 = dc_hardware._DEVICES["8a5jkt"]  # noqa: SLF001
+    m16 = dc_hardware._DEVICES["4e64gs"]  # noqa: SLF001
+    assert gen2.capabilities.life_span.types == m16.capabilities.life_span.types
+    assert gen2.capabilities.station is not None
+    assert model_name("8a5jkt") == "yeedi M12 Pro Gen2"
