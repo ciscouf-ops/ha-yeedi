@@ -1,2 +1,5 @@
 pytest-homeassistant-custom-component
 deebot-client>=18.7.0
+# habluetooth 10 dropped util.recover_adapter, which the test plugin still patches
+# (every test errors). Lift once pytest-homeassistant-custom-component follows.
+habluetooth<10
