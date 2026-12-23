@@ -6,7 +6,9 @@ from unittest.mock import MagicMock
 
 from deebot_client.capabilities import DeviceType
 from deebot_client.events import RoomsEvent
+from deebot_client.events.map import Map
 from deebot_client.models import CleanMode, Room
+from deebot_client.rs.map import RotationAngle
 from homeassistant.exceptions import ServiceValidationError
 import pytest
 
@@ -43,6 +45,71 @@ async def test_clean_segments_keeps_order() -> None:
     await vac.async_clean_segments(["m1_3", "m1_1", "m1_2"])
     assert device.commands[-1] == ("area", CleanMode.SPOT_AREA, "3,1,2", 1)
     await vac.async_clean_segments(["bad"])  # nothing valid: no command sent
+    assert len(device.commands) == 1
+
+
+def _map(map_id: str, name: str, using: bool) -> Map:
+    return Map(id=map_id, name=name, using=using, built=True, angle=RotationAngle.from_int(0))
+
+
+def _mapped(vac, *segments: tuple[str, str]) -> None:
+    """The rooms as the user mapped them to areas (kept by Home Assistant)."""
+    seen = [{"id": i, "name": n, "group": None} for i, n in segments]
+    vac.registry_entry = MagicMock(options={"vacuum": {"last_seen_segments": seen}})
+
+
+async def test_rooms_of_the_other_maps_stay_mapped() -> None:
+    """The robot reports the rooms of its current map only, as in the Ecovacs integration."""
+    device, vac = _vacuum()
+    _mapped(vac, ("m1_1", "Kitchen"), ("m2_1", "Bedroom"), ("m3_1", "Attic"))
+    vac._maps = {"m1": _map("m1", "Ground", True), "m2": _map("m2", "Upstairs", False)}
+    vac._rooms = RoomsEvent("m1", [Room("Kitchen", 1, ""), Room("Hall", 2, "")])
+    segments = await vac.async_get_segments()
+    # Map m3 is no longer among the robot's maps: its room goes.
+    assert [(s.id, s.group) for s in segments] == [("m2_1", None), ("m1_1", "Ground"), ("m1_2", "Ground")]
+
+
+async def test_rooms_of_the_other_maps_stay_when_the_robot_lists_only_its_map() -> None:
+    """The yeedi models that answer getMapInfo_V2 give their current map only."""
+    from custom_components.yeedi.commands import GetMapInfoV2
+
+    device, vac = _vacuum()
+    device.capabilities.map.cached_info.get = [GetMapInfoV2()]
+    _mapped(vac, ("m1_1", "Kitchen"), ("m2_1", "Bedroom"))
+    vac._maps = {"m1": _map("m1", "standard", True)}
+    vac._rooms = RoomsEvent("m1", [Room("Kitchen", 1, "")])
+    assert [s.id for s in await vac.async_get_segments()] == ["m2_1", "m1_1"]
+
+
+async def test_changed_rooms_raise_the_repair_of_home_assistant() -> None:
+    device, vac = _vacuum()
+    vac.async_create_segments_issue = MagicMock()
+    vac._maps = {"m1": _map("m1", "Ground", True)}
+    # Never mapped: nothing to compare with.
+    vac.registry_entry = MagicMock(options={})
+    vac._rooms = RoomsEvent("m1", [Room("Kitchen", 1, "")])
+    vac._check_segments_changed()
+    vac.async_create_segments_issue.assert_not_called()
+    # Mapped, then the room is split in the yeedi app.
+    _mapped(vac, ("m1_1", "Kitchen"))
+    vac._check_segments_changed()
+    vac.async_create_segments_issue.assert_not_called()
+    vac._rooms = RoomsEvent("m1", [Room("Kitchen", 1, ""), Room("Pantry", 2, "")])
+    vac._check_segments_changed()
+    vac.async_create_segments_issue.assert_called_once()
+
+
+async def test_the_rooms_of_another_map_are_left_out() -> None:
+    device, vac = _vacuum()
+    _mapped(vac, ("m1_1", "Kitchen"), ("m2_1", "Bedroom"))
+    vac._maps = {"m1": _map("m1", "Ground", True), "m2": _map("m2", "Upstairs", False)}
+    vac._rooms = RoomsEvent("m1", [Room("Kitchen", 1, "")])
+    await vac.async_clean_segments(["m2_1", "m1_1"])
+    assert device.commands == [("area", CleanMode.SPOT_AREA, "1", 1)]
+    with pytest.raises(ServiceValidationError) as err:
+        await vac.async_clean_segments(["m2_1"])
+    assert err.value.translation_key == "rooms_on_other_map"
+    assert err.value.translation_placeholders == {"map": "Upstairs"}
     assert len(device.commands) == 1
 
 

@@ -274,16 +274,28 @@ async def test_entry_reloads_only_for_what_its_entities_are_built_from() -> None
     hass.config_entries.async_reload.assert_awaited_once_with("E")
 
 
-async def test_diagnostics_hide_the_single_map_robots() -> None:
+async def test_diagnostics_hide_the_single_map_robots(hass) -> None:
     """The entry keeps robot identifiers (single_map): never in the diagnostics."""
+    from importlib import metadata
     from unittest.mock import MagicMock
 
     from custom_components.yeedi.const import CONF_SINGLE_MAP
     from custom_components.yeedi.diagnostics import async_get_config_entry_diagnostics
+    from custom_components.yeedi.robot_log import RobotLog
 
     entry = MagicMock(data={"country": "FR", CONF_SINGLE_MAP: ["secret-did-1", "secret-did-2"]})
-    entry.runtime_data = MagicMock(devices=[])
-    dump = await async_get_config_entry_diagnostics(MagicMock(), entry)
-    assert "secret-did" not in json.dumps(dump, default=str)
+    entry.runtime_data = MagicMock(devices=[], robot_log=RobotLog())
+    entry.runtime_data.robot_log.command(
+        {"userid": "secret-user", "todo": "GetGlobalDeviceList"},
+        {"code": 0, "devices": [{"did": "secret-did-1", "class": "aaxesz", "company": "eco-ng"}]},
+    )
+    dump = await async_get_config_entry_diagnostics(hass, entry)
+    text = json.dumps(dump, default=str)
+    assert "secret-did" not in text and "secret-user" not in text
     assert dump["single_map_robots"] == 2
     assert dump["entry"]["country"] == "FR"
+    # The deebot-client that runs, which may be newer than the one the manifest asks.
+    assert dump["deebot_client"] == metadata.version("deebot-client")
+    lists = dump["account_device_lists"]
+    assert lists["GetGlobalDeviceList"]["robots"] == 1
+    assert lists["GetGlobalDeviceList"]["classes"] == ["aaxesz"]

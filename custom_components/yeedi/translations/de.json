@@ -66,7 +66,8 @@
       "invalid_verification_code": "Ungültiger Bestätigungscode",
       "unknown": "Unerwarteter Fehler",
       "invalid_url": "Die Adresse des eigenen Servers ist ungültig. Bitte eine vollständige Adresse angeben, z. B. http://192.168.1.10:8007 oder mqtts://192.168.1.10:8883.",
-      "no_robot": "Der lokale Server führt keinen Roboter. Der Roboter muss sich zuerst mit ihm verbinden: Prüfe sein DNS und die Zertifikate (README, Self-hosted server), starte den Roboter neu und versuche es erneut."
+      "no_robot": "Der lokale Server führt keinen Roboter. Der Roboter muss sich zuerst mit ihm verbinden: Prüfe sein DNS und die Zertifikate (README, Self-hosted server), starte den Roboter neu und versuche es erneut.",
+      "no_robot_cloud": "Anmeldung erfolgreich, aber dieses yeedi-Konto führt keinen Roboter. Prüfe, dass der Roboter in der yeedi-App mit diesem Konto erscheint und dass das Land dem in der App gewählten entspricht, und versuche es dann erneut."
     },
     "abort": {
       "already_configured": "Dieses Konto ist bereits eingerichtet",
@@ -410,6 +411,9 @@
     },
     "zone_four_values": {
       "message": "Die Zone braucht vier Werte: x1, y1, x2, y2."
+    },
+    "rooms_on_other_map": {
+      "message": "Diese Räume liegen auf der Karte „{map}“, nicht auf der aktuellen Karte des Roboters: Stelle den Roboter zuerst auf diese Karte um (in der yeedi-App oder mit der Kartenauswahl des Roboters) und versuche es dann erneut."
     }
   },
   "services": {
@@ -465,6 +469,10 @@
     "consumable_low": {
       "title": "{robot}: {component} bei {percent} %",
       "description": "Der Roboter meldet {percent} % Restlebensdauer für dieses Teil. Ersetzen oder reinigen Sie es und drücken Sie dann die zugehörige Zurücksetzen-Taste (Geräteseite des Roboters oder yeedi-App), damit der Zähler neu beginnt. Dieser Hinweis verschwindet dann."
+    },
+    "cloud_no_robot": {
+      "title": "Das yeedi-Konto führt keinen Roboter",
+      "description": "Die yeedi-Cloud führt keinen Roboter für {account}. Prüfe, dass der Roboter in der yeedi-App mit diesem Konto erscheint und dass das Land der Integration dem in der App gewählten entspricht (Neu konfigurieren, auf der Seite der Integration). Lade die Integration dann neu. Ist der Roboter in der App, eröffne bitte ein Issue unter {url} mit den Diagnosedaten der Integration."
     }
   }
 }

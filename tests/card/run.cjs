@@ -281,6 +281,33 @@ function eq(a, b, what) { if (norm(a) !== norm(b)) throw new Error(`${what}: ${n
     await hidden.page.close();
   });
 
+  await test('partial updates: the rooms are kept, the trace grows', async () => {
+    const { page, errors } = await open(browser, 'vac_station');
+    eq(await page.evaluate(() => window.subscribed.partial), true, 'asks for partial updates');
+    const trace = () => page.evaluate(() => document.querySelector('yeedi-map-card')._data.trace.length);
+    const push = (extra) => page.evaluate((e) => {
+      const { rooms, walls, no_mop, trace, ...rest } = window.FIXTURE.data;
+      window.push({ ...rest, ...e });
+    }, extra);
+    eq(await trace(), 3, 'trace at first');
+    await push({ trace_add: [[4000, 2000]], robot: { x: 4000, y: 2000, a: 0 } });
+    await page.waitForTimeout(50);
+    eq(await root(page, 'path.room'), 3, 'rooms kept');
+    eq(await trace(), 4, 'new point added');
+    await push({});
+    await page.waitForTimeout(50);
+    eq(await trace(), 4, 'nothing new');
+    eq(await root(page, 'path.room'), 3, 'rooms still there');
+    await push({ trace: [[0, 0], [100, 0]] });
+    await page.waitForTimeout(50);
+    eq(await trace(), 2, 'a trace that starts again replaces the old one');
+    await push({ rooms: [{ id: 1, name: 'Living Room', outline: [[0, 0], [5000, 0], [5000, 4000], [0, 4000]] }] });
+    await page.waitForTimeout(50);
+    eq(await root(page, 'path.room'), 1, 'new rooms replace the old ones');
+    eq(errors, [], 'errors');
+    await page.close();
+  });
+
   await test('cleaning: a full render does not make the robot jump ahead', async () => {
     const { page, errors } = await open(browser, 'vac_station');
     const x = () => page.evaluate(() => {

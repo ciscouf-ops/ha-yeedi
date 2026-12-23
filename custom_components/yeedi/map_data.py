@@ -56,6 +56,9 @@ _NUMBER_PAIR = re.compile(r"(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)")
 _MIN_STEP_MM = 40  # ignore positions closer than this to the last trace point
 _MAX_TRACE_POINTS = 4000
 _POLL_INTERVAL = 3.0  # seconds, while the robot moves
+# A robot that pushed its position this recently is not asked for it (most models push
+# it as they move: asking on top of it doubled the traffic).
+_PUSHED_RECENTLY_S = 2 * _POLL_INTERVAL
 _NOTIFY_DELAY = 0.5  # seconds, to group bursts of events
 _MOVING = (State.CLEANING, State.RETURNING)
 _ROOMS_RETRY_DELAYS = (0, 45, 150, 400)  # seconds after a cleaning starts
@@ -195,7 +198,9 @@ def _position_kind(position: Any) -> str:
     return ""
 
 
-def area_names(hass: HomeAssistant, entity_id: str) -> dict[str, str]:
+def area_names(
+    hass: HomeAssistant, entity_id: str, map_id: str | None = None
+) -> dict[str, str]:
     """Return {room id: HA area name} from the vacuum's segment-to-area mapping.
 
     Home Assistant lets the user associate the robot's segments with the areas of the
@@ -203,6 +208,9 @@ def area_names(hass: HomeAssistant, entity_id: str) -> dict[str, str]:
     everywhere (card, sensors, history, ``yeedi.clean_rooms``), so the rooms are named
     once, in one place: the robot only knows generic names, and the names given in the
     yeedi app do not come through the cloud.
+
+    With ``map_id``, only the rooms of that map: the segments of the robot's other maps
+    stay mapped too, and their room numbers start at 1 as well.
     """
     entry = er.async_get(hass).async_get(entity_id)
     if entry is None:
@@ -216,7 +224,9 @@ def area_names(hass: HomeAssistant, entity_id: str) -> dict[str, str]:
             continue
         for segment_id in segment_ids:
             # segment id = "<map id>_<room id>"
-            out[str(segment_id).rpartition("_")[2]] = area.name
+            segment_map, _, room_id = str(segment_id).rpartition("_")
+            if map_id is None or segment_map == map_id:
+                out[room_id] = area.name
     return out
 
 
@@ -236,6 +246,9 @@ class YeediMapData:
         self._dock: dict[str, float] | None = None
         self._trace: list[list[float]] = []
         self._trace_start: float | None = None
+        # Changes when the trace starts again or is thinned out, not when it grows: the
+        # card then gets it whole, else only its new points (see websocket_api).
+        self._trace_version = 0
         self._state: State | None = None
         # Progress of the current cleaning: the rooms asked for (None = the whole
         # home, [] = a zone: no room estimate), the room the robot is in, the time
@@ -303,7 +316,8 @@ class YeediMapData:
         names = {i: r.get("name") or "" for i, r in self._rooms.items()}
         entity_id = self._vacuum_entity_id()
         if entity_id is not None:
-            for room_id, name in area_names(self._hass, entity_id).items():
+            map_id = str(self._map_id) if self._map_id else None
+            for room_id, name in area_names(self._hass, entity_id, map_id).items():
                 if room_id.lstrip("-").isdigit() and int(room_id) in names:
                     names[int(room_id)] = name
         return names
@@ -739,6 +753,7 @@ class YeediMapData:
         ):
             # A new cleaning: start a new trace and a new progress record.
             self._trace = []
+            self._trace_version += 1
             self._trace_start = time.time()
             self._room_id = None
             self._room_time = {}
@@ -823,6 +838,11 @@ class YeediMapData:
         self._schedule_save()
         for listener in list(self._cleaning_listeners):
             listener(dict(self._history[-1]))
+
+    @property
+    def trace_version(self) -> int:
+        """Changes when the trace starts again or is thinned out (not as it grows)."""
+        return self._trace_version
 
     @property
     def image_pieces_expected(self) -> int:
@@ -989,6 +1009,7 @@ class YeediMapData:
             # Keep the whole shape: drop every other point of the oldest half.
             half = len(self._trace) // 2
             self._trace = self._trace[:half:2] + self._trace[half:]
+            self._trace_version += 1
 
     # --------------------------------------------------------------- polling
 
@@ -999,12 +1020,17 @@ class YeediMapData:
             )
 
     async def _poll_positions(self) -> None:
-        """Ask for the position while the robot moves (not every model pushes it)."""
+        """Ask for the position while the robot moves, if it does not push it."""
         while self._state in _MOVING:
-            self._device.events.request_refresh(PositionsEvent)
+            if not self._position_pushed_recently():
+                self._device.events.request_refresh(PositionsEvent)
             await asyncio.sleep(_POLL_INTERVAL)
         # One last time, to get the robot back on its dock.
         self._device.events.request_refresh(PositionsEvent)
+
+    def _position_pushed_recently(self) -> bool:
+        pushed_at = getattr(self._device, "position_pushed_at", None)
+        return pushed_at is not None and time.monotonic() - pushed_at < _PUSHED_RECENTLY_S
 
     def _start_rooms_refresh(self) -> None:
         if self._rooms_task is None or self._rooms_task.done():

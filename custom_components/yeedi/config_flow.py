@@ -88,6 +88,8 @@ class YeediConfigFlow(ConfigFlow, domain=DOMAIN):
 
     _input: dict[str, Any]
     _authenticator: YeediAuthenticator | None = None
+    # The login form as filled in, and its step: shown again with a robot error.
+    _login_form: tuple[dict[str, Any] | None, str] = (None, "cloud")
     _device_id: str
 
     async def _async_set_input(self, user_input: dict[str, Any]) -> YeediAuthenticator:
@@ -171,23 +173,30 @@ class YeediConfigFlow(ConfigFlow, domain=DOMAIN):
         except Exception:
             _LOGGER.exception("Unexpected exception during MQTT check")
             return {"base": "unknown"}
-        if rest_url(self._input) and self.source != SOURCE_REAUTH:
-            return await self._async_check_robots(authenticator)
-        return {}
+        return await self._async_check_robots(authenticator)
 
     async def _async_check_robots(self, authenticator: YeediAuthenticator) -> dict[str, str]:
-        """A local server lists a robot only once the robot has connected to it.
+        """Without a robot the integration would be set up empty: say what to do instead.
 
-        Without one the integration would be set up empty: say what to do instead.
+        A local server lists a robot only once the robot has connected to it. On the
+        yeedi cloud, the robot must be in the account (issue #12). Not on
+        re-authentication: the robots of the entry are known already.
         """
+        if self.source == SOURCE_REAUTH:
+            return {}
+        local = bool(rest_url(self._input))
         register_yeedi_models()
         try:
             devices = await ApiClient(authenticator).get_devices()
         except Exception:
-            _LOGGER.debug("Could not list the robots of the local server", exc_info=True)
-            return {"base": "cannot_connect"}
+            if local:
+                _LOGGER.debug("Could not list the robots of the local server", exc_info=True)
+                return {"base": "cannot_connect"}
+            # The account signed in: its robots are listed again at setup, which retries.
+            _LOGGER.debug("Could not list the robots of the account", exc_info=True)
+            return {}
         if not (devices.mqtt or devices.xmpp or devices.not_supported):
-            return {"base": "no_robot"}
+            return {"base": "no_robot" if local else "no_robot_cloud"}
         return {}
 
     def _finish_flow(self) -> ConfigFlowResult:
@@ -330,6 +339,8 @@ class YeediConfigFlow(ConfigFlow, domain=DOMAIN):
                 self._async_abort_entries_match({CONF_USERNAME: user_input[CONF_USERNAME]})
             if getattr(self, "_input", None) and CONF_DEVICE_ID in self._input:
                 user_input.setdefault(CONF_DEVICE_ID, self._input[CONF_DEVICE_ID])
+            # Shown again if yeedi asks for a code and then the account has no robot.
+            self._login_form = (shown, step_id)
             errors = await self._async_try_login(user_input)
             if errors is None:
                 return await self.async_step_device_verification()
@@ -367,6 +378,10 @@ class YeediConfigFlow(ConfigFlow, domain=DOMAIN):
                 _LOGGER.exception("Unexpected exception during device verification")
                 errors["base"] = "unknown"
             else:
+                # Signed in: the robots are checked as without a code.
+                if robot_errors := await self._async_check_robots(self._authenticator):
+                    shown, step_id = self._login_form
+                    return self._show_form(shown, robot_errors, step_id)
                 return self._finish_flow()
         return self.async_show_form(
             step_id="device_verification",

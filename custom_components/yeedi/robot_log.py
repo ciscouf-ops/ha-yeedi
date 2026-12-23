@@ -23,6 +23,10 @@ _MAP_WORDS = ("Map", "Pos", "Trace")
 # Firmware telemetry the robot pushes every few minutes: a short list of its own.
 _TELEMETRY_WORDS = ("FwBuryPoint",)
 _TELEMETRY_SIZE = 6
+# The two lists of robots of the account deebot-client asks for: what they answered.
+_DEVICE_LISTS = ("GetDeviceList", "GetGlobalDeviceList")
+# What an answer without a device list is kept with: its status, never the account.
+_STATUS_KEYS = ("ret", "code", "errno", "error", "msg", "debug")
 
 
 def _now() -> str:
@@ -90,6 +94,48 @@ def is_telemetry(name: str) -> bool:
     return any(word in name for word in _TELEMETRY_WORDS)
 
 
+def shape(value: Any, depth: int = 0) -> Any:
+    """What a value is made of, without its content: the keys, the types, how many.
+
+    Kept for the map answers, which are only counted: it tells which fields a model
+    sends (9 room fields on the yeedi cube, an empty list, no data at all) without a
+    coordinate, a room name or a piece of the map.
+    """
+    if isinstance(value, dict):
+        if depth >= 3:
+            return f"dict[{len(value)}]"
+        return {str(k): shape(v, depth + 1) for k, v in list(value.items())[:20]}
+    if isinstance(value, list):
+        return [len(value), shape(value[0], depth + 1)] if value else [0]
+    if isinstance(value, str):
+        return f"str[{len(value)}]"
+    return type(value).__name__
+
+
+def _device_list(response: Any, error: BaseException | None) -> dict[str, Any]:
+    """What a list of robots of the account answered: how many, which models."""
+    entry: dict[str, Any] = {"at": _now()}
+    if error is not None:
+        entry["error"] = type(error).__name__
+        return entry
+    if not isinstance(response, dict):
+        entry["answer"] = type(response).__name__
+        return entry
+    devices = response.get("devices")
+    if not isinstance(devices, list):
+        # deebot-client logs this answer at the info level only ("Failed to get
+        # devices"): the reason an account seems empty (issue #12).
+        entry["no_device_list"] = True
+        entry["keys"] = sorted(str(k) for k in response)
+        entry |= {k: _short(response[k]) for k in _STATUS_KEYS if k in response}
+        return entry
+    robots = [d for d in devices if isinstance(d, dict)]
+    entry["robots"] = len(devices)
+    entry["classes"] = sorted({str(d.get("class")) for d in robots})
+    entry["companies"] = sorted({str(d.get("company")) for d in robots})
+    return entry
+
+
 def _same(a: dict[str, Any], b: dict[str, Any]) -> bool:
     """The same exchange again: all alike but the time and the repeat count."""
     skip = ("at", "times", "until")
@@ -106,14 +152,23 @@ class RobotLog:
         self._entries: dict[str, deque[dict[str, Any]]] = {}
         self._counted: dict[str, dict[str, dict[str, Any]]] = {}
         self._telemetry: dict[str, deque[dict[str, Any]]] = {}
+        self._device_lists: dict[str, dict[str, Any]] = {}
 
-    def _add(self, did: str, name: str, entry: dict[str, Any], code: Any = None) -> None:
+    def _add(
+        self,
+        did: str,
+        name: str,
+        entry: dict[str, Any],
+        code: Any = None,
+        data: Any = None,
+    ) -> None:
         if is_map(name):
             counts = self._counted.setdefault(did, {}).setdefault(name, {"count": 0})
             counts["count"] += 1
             counts["last"] = entry["at"]
             if code is not None:
                 counts["last_code"] = code
+            counts["last_shape"] = shape(data)
             return
         if is_telemetry(name):
             self._telemetry.setdefault(did, deque(maxlen=_TELEMETRY_SIZE)).append(entry)
@@ -131,6 +186,9 @@ class RobotLog:
         self, request: dict[str, Any], response: Any, error: BaseException | None = None
     ) -> None:
         """A command sent through the REST API, with the robot's answer."""
+        if (todo := request.get("todo")) in _DEVICE_LISTS:
+            self._device_lists[str(todo)] = _device_list(response, error)
+            return
         did = request.get("toId") or request.get("did")
         name = request.get("cmdName") or request.get("td")
         if not did or not isinstance(name, str):
@@ -142,6 +200,7 @@ class RobotLog:
         if sent not in (None, {}, ""):
             entry["sent"] = _short(sent)
         code = None
+        data = None
         if error is not None:
             entry["error"] = type(error).__name__
         elif isinstance(response, dict):
@@ -154,19 +213,27 @@ class RobotLog:
                 if answer.get("msg") not in (None, "ok"):
                     entry["msg"] = answer.get("msg")
                 if "data" in answer:
-                    entry["data"] = _short(answer["data"])
+                    data = answer["data"]
+                    entry["data"] = _short(data)
             elif response.get("ret") != "ok":
                 code = response.get("errno")
                 entry["errno"] = code
                 entry["msg"] = response.get("error") or response.get("debug")
-        self._add(str(did), name, entry, code)
+        self._add(str(did), name, entry, code, data)
 
     def message(self, did: str, name: str, data: Any) -> None:
         """A message the robot pushed (MQTT)."""
         entry: dict[str, Any] = {"at": _now(), "message": name}
+        if is_map(name):  # only counted, with the shape of what it held
+            self._add(did, name, entry, data=data)
+            return
         if data not in (None, {}, ""):
             entry["data"] = _short(data)
         self._add(did, name, entry)
+
+    def device_lists(self) -> dict[str, dict[str, Any]]:
+        """What the lists of robots of the account answered, last time."""
+        return {todo: dict(entry) for todo, entry in self._device_lists.items()}
 
     def dump(self, did: str) -> dict[str, Any]:
         """What the diagnostics show for one robot (to be redacted by the caller)."""

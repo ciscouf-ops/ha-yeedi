@@ -85,7 +85,57 @@ async def test_device_keeps_what_the_robot_pushes() -> None:
     assert [e["message"] for e in dump["last"]] == ["onError", "onCleanInfo"]
     assert dump["last"][0]["data"] == {"code": [102]}
     assert dump["map_and_position_counts"]["onPos"]["count"] == 1
+    assert dump["map_and_position_counts"]["onPos"]["last_shape"] == {"deebotPos": {"x": "int", "y": "int"}}
+    # The robot pushes its position: the map card need not ask for it.
+    assert device.position_pushed_at is not None
     await device.events.teardown()
+
+
+async def test_no_position_pushed_until_the_robot_pushes_one() -> None:
+    api = {"did": "did1", "class": "04z443", "resource": "r", "name": "SN", "nick": "yeedi", "company": "eco-ng"}
+    device = YeediDevice(DeviceInfo(api, yeedi_950_capabilities()), MagicMock())
+    device._handle_message("onBattery", b'{"header":{},"body":{"data":{"value":100}}}')
+    assert device.position_pushed_at is None
+    device._handle_message("onPos_V2", b'{"header":{},"body":{"data":{"deebotPos":{"x":1,"y":2}}}}')
+    assert device.position_pushed_at is not None
+    await device.events.teardown()
+
+
+def test_map_answers_keep_their_shape_only() -> None:
+    """What a model sends for its rooms, without a room name or a coordinate."""
+    log = RobotLog()
+    rooms = [["1", "Kitchen", "11", "", "", "", "", "", ""], ["2", "", "3", "", "", "", "", "", ""]]
+    log.command(_request("getMapSet_V2", {"mid": "7", "type": "ar"}), _answer(0, data={"mid": "7", "subsets": rooms}))
+    log.command(_request("getMapSet"), {"ret": "ok", "resp": None})  # the cube: no answer
+    log.message("did1", "onMapSet_V2", {"mid": "7", "subsets": "eJzT1dXVAQ=="})
+    counts = log.dump("did1")["map_and_position_counts"]
+    assert counts["getMapSet_V2"]["last_shape"] == {"mid": "str[1]", "subsets": [2, [9, "str[1]"]]}
+    assert counts["getMapSet"]["last_shape"] == "NoneType"
+    assert counts["onMapSet_V2"]["last_shape"] == {"mid": "str[1]", "subsets": "str[12]"}
+    assert "Kitchen" not in str(counts)
+
+
+def test_the_account_device_lists_are_summed_up() -> None:
+    """Issue #12: why an account seems empty, without the account in the file."""
+    log = RobotLog()
+    robots = [
+        {"did": "d1", "class": "aaxesz", "company": "eco-ng", "nick": "Robbie"},
+        {"did": "d2", "class": "aaxesz", "company": "eco-ng"},
+    ]
+    log.command({"userid": "u1", "todo": "GetGlobalDeviceList"}, {"code": 0, "devices": robots})
+    log.command({"userid": "u1", "todo": "GetDeviceList"}, {"result": "fail", "errno": "1003", "error": "no permission"})
+    lists = log.device_lists()
+    assert lists["GetGlobalDeviceList"]["robots"] == 2
+    assert lists["GetGlobalDeviceList"]["classes"] == ["aaxesz"]
+    assert lists["GetGlobalDeviceList"]["companies"] == ["eco-ng"]
+    assert lists["GetDeviceList"]["no_device_list"] is True
+    assert lists["GetDeviceList"]["keys"] == ["errno", "error", "result"]
+    assert (lists["GetDeviceList"]["errno"], lists["GetDeviceList"]["error"]) == ("1003", "no permission")
+    assert "d1" not in str(lists) and "Robbie" not in str(lists) and "u1" not in str(lists)
+    log.command({"userid": "u1", "todo": "GetDeviceList"}, None, TimeoutError())
+    assert log.device_lists()["GetDeviceList"]["error"] == "TimeoutError"
+    # No robot list ends up among the exchanges of a robot.
+    assert log.dump("d1")["last"] == []
 
 
 async def test_what_the_integration_adds_never_stops_deebot_client() -> None:

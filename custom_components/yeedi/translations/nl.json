@@ -66,7 +66,8 @@
       "invalid_verification_code": "Ongeldige verificatiecode",
       "unknown": "Onverwachte fout",
       "invalid_url": "Het eigen serveradres is ongeldig. Gebruik een volledig adres, bijv. http://192.168.1.10:8007 of mqtts://192.168.1.10:8883.",
-      "no_robot": "De lokale server toont geen robot. De robot moet er eerst verbinding mee maken: controleer zijn DNS en de certificaten (README, Self-hosted server), herstart de robot en probeer het opnieuw."
+      "no_robot": "De lokale server toont geen robot. De robot moet er eerst verbinding mee maken: controleer zijn DNS en de certificaten (README, Self-hosted server), herstart de robot en probeer het opnieuw.",
+      "no_robot_cloud": "Aangemeld, maar dit yeedi-account toont geen robot. Controleer dat de robot in de yeedi-app met dit account verschijnt en dat het land het in de app gekozen land is, en probeer het opnieuw."
     },
     "abort": {
       "already_configured": "Account is al geconfigureerd",
@@ -410,6 +411,9 @@
     },
     "zone_four_values": {
       "message": "De zone heeft vier waarden nodig: x1, y1, x2, y2."
+    },
+    "rooms_on_other_map": {
+      "message": "Deze kamers liggen op de kaart \"{map}\", niet op de huidige kaart van de robot: zet de robot eerst op die kaart (in de yeedi-app of met de kaartkeuze van de robot) en probeer het opnieuw."
     }
   },
   "services": {
@@ -465,6 +469,10 @@
     "consumable_low": {
       "title": "{robot}: {component} op {percent} %",
       "description": "De robot meldt dat er nog {percent} % over is voor dit onderdeel. Vervang of reinig het en druk daarna op de bijbehorende resetknop (apparaatpagina van de robot of de yeedi-app) zodat de teller opnieuw begint. Deze melding verdwijnt dan."
+    },
+    "cloud_no_robot": {
+      "title": "Het yeedi-account toont geen robot",
+      "description": "De yeedi-cloud toont geen robot voor {account}. Controleer dat de robot in de yeedi-app met dit account verschijnt en dat het land van de integratie het in de app gekozen land is (Opnieuw configureren, op de pagina van de integratie). Herlaad daarna de integratie. Staat de robot in de app, open dan een issue op {url} met de diagnostische gegevens van de integratie."
     }
   }
 }

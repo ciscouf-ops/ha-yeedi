@@ -109,6 +109,7 @@ async def test_flow_without_addresses_uses_the_cloud(hass: HomeAssistant) -> Non
         patch("custom_components.yeedi.config_flow.create_yeedi_rest_config") as rest_config,
         patch("custom_components.yeedi.config_flow.create_mqtt_config") as mqtt_config,
         patch("custom_components.yeedi.config_flow.MqttClient", mqtt),
+        patch("custom_components.yeedi.config_flow.ApiClient.get_devices", _robots(ROBOT)),
     ):
         result = await _run_flow(hass, ACCOUNT)
 
@@ -238,6 +239,44 @@ async def test_local_server_must_list_a_robot(hass: HomeAssistant, listed, error
         assert result["errors"] == {"base": error}
     else:
         assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+async def test_cloud_account_must_list_a_robot(hass: HomeAssistant) -> None:
+    """Issue #12: signed in, but the account lists no robot. Said at once, in the form."""
+    m = _flow_mocks(_robots())
+    with m[0], m[1], m[2], m[3], m[4]:
+        result = await _run_flow(hass, ACCOUNT)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "cloud"
+    assert result["errors"] == {"base": "no_robot_cloud"}
+
+
+async def test_cloud_robots_that_cannot_be_listed_do_not_stop_the_flow(hass: HomeAssistant) -> None:
+    """The account signed in: the robots are listed again at setup, which retries."""
+    m = _flow_mocks(AsyncMock(side_effect=TimeoutError()))
+    with m[0], m[1], m[2], m[3], m[4]:
+        result = await _run_flow(hass, ACCOUNT)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+async def test_cloud_account_without_robot_after_the_verification_code(hass: HomeAssistant) -> None:
+    """yeedi asked for a code, then the account lists no robot: back to the form."""
+    from deebot_client.exceptions import DeviceVerificationRequiredError
+
+    auth = _authenticator()
+    auth.authenticate.side_effect = [DeviceVerificationRequiredError(), None]
+    auth.request_device_verification_code = AsyncMock()
+    auth.verify_device = AsyncMock()
+    m = _flow_mocks(_robots())
+    flow = YeediConfigFlow()
+    flow.hass = hass
+    flow.context = {"source": config_entries.SOURCE_USER}
+    with patch("custom_components.yeedi.config_flow.YeediAuthenticator", return_value=auth), m[1], m[2], m[3], m[4]:
+        form = await flow.async_step_cloud(dict(ACCOUNT))
+        assert form["step_id"] == "device_verification"
+        result = await flow.async_step_device_verification({"verification_code": "123456"})
+    assert result["step_id"] == "cloud"
+    assert result["errors"] == {"base": "no_robot_cloud"}
 
 
 def _flow_mocks(get_devices=None):

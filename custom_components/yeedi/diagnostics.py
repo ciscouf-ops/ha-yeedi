@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from importlib import metadata
 from typing import Any
 
 from homeassistant.components.diagnostics import async_redact_data
@@ -58,6 +59,14 @@ def _device_dump(device: Any, controller: Any) -> dict[str, Any]:
     }
 
 
+def _installed(package: str) -> str | None:
+    """The version of a package as installed (the manifest only says the lowest)."""
+    try:
+        return metadata.version(package)
+    except metadata.PackageNotFoundError:
+        return None
+
+
 def _water_dump(amount: Any) -> Any:
     """Levels on most models, a range on recent ones (M16 Infinity)."""
     if hasattr(amount, "types"):
@@ -101,7 +110,9 @@ async def async_get_config_entry_diagnostics(
 ) -> dict[str, Any]:
     """Return diagnostics for a config entry."""
     controller = entry.runtime_data
+    robot_log = getattr(controller, "robot_log", None)
     return {
+        "deebot_client": await hass.async_add_executor_job(_installed, "deebot-client"),
         "entry": async_redact_data(dict(entry.data), TO_REDACT),
         "server": {
             "self_hosted": bool(entry.data.get(CONF_OVERRIDE_REST_URL)),
@@ -110,6 +121,9 @@ async def async_get_config_entry_diagnostics(
         },
         # Robots found to keep a single map (their identifiers are removed above).
         "single_map_robots": len(entry.data.get(CONF_SINGLE_MAP, [])),
+        # What the two lists of robots of the account answered: how many robots,
+        # which models, or the status of an answer without a list (issue #12).
+        "account_device_lists": robot_log.device_lists() if robot_log else None,
         "robots": async_redact_data(
             [_device_dump(d, controller) for d in controller.devices], TO_REDACT
         ),

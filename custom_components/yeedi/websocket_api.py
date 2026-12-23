@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 try:
@@ -39,6 +40,33 @@ def _find_map_data(hass: HomeAssistant, entity_id: str) -> YeediMapData | None:
     return None
 
 
+def _leave_out_unchanged(
+    data: dict[str, Any], sent: dict[str, Any], trace_version: int
+) -> None:
+    """Leave out what the card got already: it keeps it from the last message.
+
+    While the robot cleans, the map is sent again at every position. The outlines of
+    the rooms, the walls and the no-mop zones rarely change: they go when they did.
+    The trace only grows: its new points go, as ``trace_add``, and the whole of it
+    when it started again or was thinned out.
+    """
+    shapes = json.dumps(
+        [data["map_id"], data["rooms"], data["walls"], data["no_mop"]], default=str
+    )
+    if shapes == sent.get("shapes"):
+        for key in ("rooms", "walls", "no_mop"):
+            del data[key]
+    sent["shapes"] = shapes
+    trace = data.pop("trace")
+    last = sent.get("trace")
+    if last is not None and last[0] == trace_version and last[1] <= len(trace):
+        if len(trace) > last[1]:
+            data["trace_add"] = trace[last[1] :]
+    else:
+        data["trace"] = trace
+    sent["trace"] = (trace_version, len(trace))
+
+
 @callback
 def async_register(hass: HomeAssistant) -> None:
     """Register the commands."""
@@ -49,6 +77,9 @@ def async_register(hass: HomeAssistant) -> None:
     {
         vol.Required("type"): "yeedi/map/subscribe",
         vol.Required("entity_id"): cv.entity_id,
+        # The card asks for it: an older card, still in a browser's cache, gets the
+        # whole map every time.
+        vol.Optional("partial", default=False): cv.boolean,
     }
 )
 @callback
@@ -69,6 +100,7 @@ def ws_subscribe_map(
         return
 
     entity_id = msg["entity_id"]
+    partial = msg.get("partial", False)
 
     sent: dict[str, Any] = {"image_key": None}
 
@@ -79,9 +111,12 @@ def ws_subscribe_map(
         if data["image_key"] != sent["image_key"]:
             sent["image_key"] = data["image_key"]
             data["image"] = map_data.image
-        area_names = _area_names(hass, entity_id)
+        map_id = str(data["map_id"]) if data.get("map_id") else None
+        area_names = _area_names(hass, entity_id, map_id)
         for room in data["rooms"]:
             room["area_name"] = area_names.get(str(room["id"]))
+        if partial:
+            _leave_out_unchanged(data, sent, map_data.trace_version)
         connection.send_message(websocket_api.event_message(msg["id"], data))
 
     @callback

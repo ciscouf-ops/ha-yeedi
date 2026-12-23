@@ -309,3 +309,29 @@ def test_cut_outline_left_alone_when_no_corner_fits() -> None:
     )
     assert cut[-1] == [3300.0, 6000.0]
     assert _close_outline(cut) == cut
+
+
+async def test_position_asked_only_when_the_robot_does_not_push_it(hass, device, monkeypatch) -> None:
+    """Most models push onPos as they move: asking on top of it doubled the traffic."""
+    import time
+    from types import SimpleNamespace
+
+    from custom_components.yeedi import map_data as module
+
+    data = YeediMapData(hass, device)
+    data._state = State.CLEANING
+    rounds = []
+
+    async def one_round(_delay) -> None:
+        rounds.append(1)
+        if len(rounds) == 1:
+            # The robot pushed its position a moment ago: not asked next round.
+            device.position_pushed_at = time.monotonic()
+        else:
+            data._state = State.DOCKED
+
+    monkeypatch.setattr(module, "asyncio", SimpleNamespace(sleep=one_round))
+    await data._poll_positions()
+    monkeypatch.undo()
+    # Asked in the first round, not in the second (pushed), one last time once docked.
+    assert device.events.refreshed.count(PositionsEvent) == 2

@@ -224,9 +224,15 @@ class YeediMapCard extends HTMLElement {
         (data) => {
           // Floor and walls of the robot's map: only sent when the picture changed.
           if ('image' in data) { this._img = data.image; this._imgUrl = null; }
+          // Rooms, walls and no-mop zones only come when they changed, the trace as its
+          // new points (trace_add): the rest is the last message's.
+          const prev = this._data || {};
+          for (const k of ['rooms', 'walls', 'no_mop']) if (!(k in data)) data[k] = prev[k] || [];
+          if (!('trace' in data)) data.trace = (prev.trace || []).concat(data.trace_add || []);
+          delete data.trace_add;
           this._data = data; this._error = null; if (!this._patch()) this._render();
         },
-        { type: 'yeedi/map/subscribe', entity_id: this._config.entity },
+        { type: 'yeedi/map/subscribe', entity_id: this._config.entity, partial: true },
       );
     } catch (err) {
       this._error = 'not_yeedi';
@@ -1308,7 +1314,7 @@ class YeediMapCardEditor extends HTMLElement {
     this._subscribing = true;
     try {
       this._unsub = await this._hass.connection.subscribeMessage(
-        (data) => { this._rooms = data.rooms || []; this._render(); },
+        (data) => { this._rooms = data.rooms || this._rooms || []; this._render(); },
         { type: 'yeedi/map/subscribe', entity_id: this._entity },
       );
     } catch (e) { this._rooms = []; this._render(); } finally { this._subscribing = false; }

@@ -66,7 +66,8 @@
       "invalid_verification_code": "Código de verificación no válido",
       "unknown": "Error inesperado",
       "invalid_url": "La dirección del servidor propio no es válida. Usa una dirección completa, p. ej. http://192.168.1.10:8007 o mqtts://192.168.1.10:8883.",
-      "no_robot": "El servidor local no muestra ningún robot. El robot debe conectarse a él primero: comprueba su DNS y los certificados (README, Self-hosted server), reinicia el robot y vuelve a intentarlo."
+      "no_robot": "El servidor local no muestra ningún robot. El robot debe conectarse a él primero: comprueba su DNS y los certificados (README, Self-hosted server), reinicia el robot y vuelve a intentarlo.",
+      "no_robot_cloud": "Sesión iniciada, pero esta cuenta yeedi no muestra ningún robot. Comprueba que el robot aparece en la app yeedi con esta cuenta y que el país es el elegido en la app, y vuelve a intentarlo."
     },
     "abort": {
       "already_configured": "Esta cuenta ya está configurada",
@@ -410,6 +411,9 @@
     },
     "zone_four_values": {
       "message": "La zona necesita cuatro valores: x1, y1, x2, y2."
+    },
+    "rooms_on_other_map": {
+      "message": "Estas habitaciones están en el mapa «{map}», no en el mapa actual del robot: cambia primero el robot a ese mapa (en la app yeedi o con el selector de mapa del robot) y vuelve a intentarlo."
     }
   },
   "services": {
@@ -465,6 +469,10 @@
     "consumable_low": {
       "title": "{robot}: {component} al {percent} %",
       "description": "El robot indica que queda un {percent} % para esta pieza. Sustitúyala o límpiela y pulse después su botón de reinicio (página del dispositivo del robot o app yeedi) para que el contador vuelva a empezar. Este aviso desaparecerá entonces."
+    },
+    "cloud_no_robot": {
+      "title": "La cuenta yeedi no muestra ningún robot",
+      "description": "La nube yeedi no muestra ningún robot para {account}. Comprueba que el robot aparece en la app yeedi con esta cuenta y que el país de la integración es el elegido en la app (Reconfigurar, en la página de la integración). Después recarga la integración. Si el robot está en la app, abre un issue en {url} con los diagnósticos de la integración."
     }
   }
 }

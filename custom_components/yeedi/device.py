@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from typing import Any
 
 from deebot_client.authentication import Authenticator
@@ -12,11 +13,13 @@ from deebot_client.message import MessagePayloadType
 from deebot_client.models import DeviceInfo
 
 from .commands import notify_clean_job
-from .robot_log import RobotLog, is_map
+from .robot_log import RobotLog
 
 _LOGGER = logging.getLogger(__name__)
 
 _CLEAN_INFO_MESSAGES = frozenset({"onCleanInfo", "onCleanInfo_V2"})
+# The position the robot pushes as it moves (deebot-client reads it as getPos).
+_POSITION_MESSAGES = frozenset({"onPos", "reportPos"})
 
 
 def _body_data(message: MessagePayloadType) -> Any:
@@ -46,6 +49,8 @@ class YeediDevice(Device):
         """Initialize; ``robot_log`` keeps the pushed messages for the diagnostics."""
         super().__init__(device_info, authenticator)
         self._robot_log = robot_log
+        # When the robot last pushed its position (time.monotonic()), if ever.
+        self.position_pushed_at: float | None = None
 
     def _handle_message(
         self, message_name: str, message_data: MessagePayloadType
@@ -57,13 +62,12 @@ class YeediDevice(Device):
             _LOGGER.debug("Could not read %s for the job and the log", message_name, exc_info=True)
 
     def _read_message(self, message_name: str, message_data: MessagePayloadType) -> None:
+        if message_name.removesuffix("_V2") in _POSITION_MESSAGES:
+            # The robot pushes where it is: the map need not ask (see YeediMapData).
+            self.position_pushed_at = time.monotonic()
         clean_info = message_name in _CLEAN_INFO_MESSAGES
-        if not clean_info:
-            if self._robot_log is None:
-                return
-            if is_map(message_name):  # only counted: no need to read it
-                self._robot_log.message(str(self.device_info.get("did")), message_name, None)
-                return
+        if not clean_info and self._robot_log is None:
+            return
         try:
             data = _body_data(message_data)
         except ValueError:

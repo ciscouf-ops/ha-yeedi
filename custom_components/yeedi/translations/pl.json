@@ -66,7 +66,8 @@
       "invalid_verification_code": "Nieprawidłowy kod weryfikacyjny",
       "unknown": "Nieoczekiwany błąd",
       "invalid_url": "Adres własnego serwera jest nieprawidłowy. Podaj pełny adres, np. http://192.168.1.10:8007 lub mqtts://192.168.1.10:8883.",
-      "no_robot": "Serwer lokalny nie widzi żadnego robota. Robot musi najpierw się z nim połączyć: sprawdź jego DNS i certyfikaty (README, Self-hosted server), uruchom robota ponownie i spróbuj jeszcze raz."
+      "no_robot": "Serwer lokalny nie widzi żadnego robota. Robot musi najpierw się z nim połączyć: sprawdź jego DNS i certyfikaty (README, Self-hosted server), uruchom robota ponownie i spróbuj jeszcze raz.",
+      "no_robot_cloud": "Zalogowano, ale to konto yeedi nie ma żadnego robota. Sprawdź, czy robot jest widoczny w aplikacji yeedi na tym koncie i czy kraj jest tym wybranym w aplikacji, a potem spróbuj jeszcze raz."
     },
     "abort": {
       "already_configured": "Konto jest już skonfigurowane",
@@ -410,6 +411,9 @@
     },
     "zone_four_values": {
       "message": "Strefa wymaga czterech wartości: x1, y1, x2, y2."
+    },
+    "rooms_on_other_map": {
+      "message": "Te pomieszczenia są na mapie „{map}”, a nie na bieżącej mapie robota: najpierw przełącz robota na tę mapę (w aplikacji yeedi lub wyborem mapy robota), a potem spróbuj jeszcze raz."
     }
   },
   "services": {
@@ -465,6 +469,10 @@
     "consumable_low": {
       "title": "{robot}: {component} – {percent} %",
       "description": "Robot zgłasza, że tej części zostało {percent} %. Wymień ją lub wyczyść, a następnie naciśnij jej przycisk resetowania (strona urządzenia robota lub aplikacja yeedi), aby licznik zaczął od nowa. To powiadomienie wtedy zniknie."
+    },
+    "cloud_no_robot": {
+      "title": "Konto yeedi nie ma żadnego robota",
+      "description": "Chmura yeedi nie widzi żadnego robota dla {account}. Sprawdź, czy robot jest widoczny w aplikacji yeedi na tym koncie i czy kraj integracji jest tym wybranym w aplikacji (Zmień konfigurację, na stronie integracji). Potem przeładuj integrację. Jeśli robot jest w aplikacji, otwórz zgłoszenie na {url} z diagnostyką integracji."
     }
   }
 }

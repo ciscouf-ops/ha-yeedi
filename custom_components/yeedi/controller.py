@@ -58,7 +58,11 @@ ISSUES_URL = "https://github.com/ciscouf-ops/ha-yeedi/issues"
 
 
 def no_robot_issue_id(entry_id: str) -> str:
-    """Repair issue of a local server that lists no robot, one per config entry."""
+    """Repair issue of an account or local server that lists no robot, one per entry.
+
+    The id dates from when only a local server had this issue: kept, so that an
+    issue raised before is still found and removed.
+    """
     return f"self_hosted_no_robot_{entry_id}"
 
 
@@ -216,10 +220,28 @@ class YeediController:
                     translation_key="self_hosted_no_robot",
                     translation_placeholders={"server": str(rest_url(self._entry.data))},
                 )
+            elif no_robot:
+                # Issue #12: the diagnostics say what the two device lists answered.
+                _LOGGER.warning(
+                    "No robot found in the yeedi account: check that the robot shows"
+                    " in the yeedi app with this account, and that the country of the"
+                    " integration is the one chosen in the app"
+                )
+                ir.async_create_issue(
+                    self._hass,
+                    DOMAIN,
+                    issue_id,
+                    is_fixable=False,
+                    learn_more_url=ISSUES_URL,
+                    severity=ir.IssueSeverity.WARNING,
+                    translation_key="cloud_no_robot",
+                    translation_placeholders={
+                        "account": self._entry.title,
+                        "url": ISSUES_URL,
+                    },
+                )
             else:
                 ir.async_delete_issue(self._hass, DOMAIN, issue_id)
-                if no_robot:
-                    _LOGGER.warning("No robot found in the yeedi account")
 
             for device_config in devices.xmpp + [
                 d for d in devices.not_supported if d not in experimental

@@ -34,7 +34,7 @@ import voluptuous as vol
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util import dt as dt_util, slugify
 
-from .commands import CleanJobEvent, as_sent, fallback_was_used
+from .commands import CleanJobEvent, GetMapInfoV2, as_sent, fallback_was_used
 from .const import DOMAIN, PROBLEM_CODES, RESUME_PAUSED_HOURS
 from .controller import YeediConfigEntry
 from .entity import YeediEntity
@@ -43,6 +43,13 @@ from .suction import YeediSuction
 
 _LOGGER = logging.getLogger(__name__)
 _SEGMENTS_SEPARATOR = "_"
+
+
+def _map_of(segment_id: str) -> str:
+    """The map id of a segment id "<map id>_<room id>"."""
+    return segment_id.rpartition(_SEGMENTS_SEPARATOR)[0]
+
+
 ATTR_ROOMS = "rooms"
 ATTR_ERROR = "error"
 ATTR_START_REFUSED = "start_refused"
@@ -279,12 +286,15 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
 
             async def on_rooms(event: RoomsEvent) -> None:
                 self._rooms = event
+                self._check_segments_changed()
                 self.async_write_ha_state()
 
             self._subscribe(map_caps.rooms.event, on_rooms)
 
             async def on_map_info(event: CachedMapInfoEvent) -> None:
-                self._maps = {m.id: m for m in event.maps}
+                # By text, as in the segment ids, whatever type the robot sent.
+                self._maps = {str(m.id): m for m in event.maps}
+                self._check_segments_changed()
 
             self._subscribe(map_caps.cached_info.event, on_map_info)
 
@@ -564,7 +574,8 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
             return int(room)
         wanted = slugify(str(room))
         # The name shown on the map first: the Home Assistant area of the room.
-        for room_id, name in area_names(self.hass, self.entity_id).items():
+        map_id = str(getattr(self._rooms, "map_id", None) or "") or None
+        for room_id, name in area_names(self.hass, self.entity_id, map_id).items():
             if slugify(name) == wanted and room_id.lstrip("-").isdigit():
                 return int(room_id)
         for r in self._rooms.rooms if self._rooms else []:
@@ -604,33 +615,108 @@ class YeediVacuum(YeediEntity[Capabilities], StateVacuumEntity, RestoreEntity):
         self._plan([])
         await self._start_job(area(CleanMode.CUSTOM_AREA, coords, cleanings))
 
+    def _last_seen_segments(self) -> list[Segment]:
+        """The rooms as the user last mapped them to Home Assistant areas, if ever."""
+        if self.registry_entry is None:
+            return []
+        return list(self.last_seen_segments or [])
+
+    def _all_maps_listed(self) -> bool:
+        """Does the robot list all its maps, or only the current one?
+
+        The yeedi models that never answer getCachedMapInfo give their current map only
+        (``GetMapInfoV2``): there, a map missing from the list may still exist.
+        """
+        map_caps = self._capability.map
+        commands = map_caps.cached_info.get if map_caps else []
+        return not any(isinstance(command, GetMapInfoV2) for command in commands)
+
     def _get_segments(self) -> list[Segment]:
+        last_seen = self._last_seen_segments()
         if self._rooms is None:
-            return list(self.last_seen_segments or [])
-        map_id = getattr(self._rooms, "map_id", None) or next(iter(self._maps), "0")
+            # Nothing reported yet: what the user mapped, so that nothing looks changed.
+            return last_seen
+        map_id = str(
+            getattr(self._rooms, "map_id", None)
+            or next((i for i, m in self._maps.items() if m.using), None)
+            or next(iter(self._maps), "0")
+        )
         map_name = self._maps[map_id].name if map_id in self._maps else None
-        return [
+        # The robot reports the rooms of its current map only. The rooms of its other
+        # maps stay as the user last mapped them, as in the Ecovacs integration, unless
+        # the robot lists its maps and that map is no longer among them.
+        keep_all = not self._maps or not self._all_maps_listed()
+        segments = [
+            segment
+            for segment in last_seen
+            if (other := _map_of(segment.id)) != map_id
+            and (keep_all or other in self._maps)
+        ]
+        segments.extend(
             Segment(
                 id=f"{map_id}{_SEGMENTS_SEPARATOR}{room.id}",
                 name=room.name,
                 group=map_name,
             )
             for room in self._rooms.rooms
-        ]
+        )
+        return segments
+
+    @callback
+    def _check_segments_changed(self) -> None:
+        """Rooms added, removed or split in the yeedi app: ask to map them again.
+
+        Home Assistant shows a repair that opens its dialog to map the rooms to areas.
+        """
+        if (
+            self.registry_entry is None
+            or self._rooms is None
+            or VacuumEntityFeature.CLEAN_AREA not in self.supported_features
+            or (last_seen := self.last_seen_segments) is None
+        ):
+            return
+        if {s.id for s in self._get_segments()} != {s.id for s in last_seen}:
+            self.async_create_segments_issue()
 
     async def async_get_segments(self) -> list[Segment]:
         """Return the rooms as cleanable segments."""
         return self._get_segments()
 
     async def async_clean_segments(self, segment_ids: list[str], **kwargs: Any) -> None:
-        """Clean the given rooms, in the order given."""
+        """Clean the given rooms, in the order given.
+
+        The robot cleans rooms of its current map only: the rooms of another map are
+        left out, as in the Ecovacs integration.
+        """
         # segment id = "<map id>_<room id>"; the room id is a number.
+        current = {i for i, m in self._maps.items() if m.using}
         room_ids = []
+        other_maps: list[str] = []
         for cid in segment_ids:
-            _, sep, room_id = str(cid).rpartition(_SEGMENTS_SEPARATOR)
-            if sep and room_id.isdigit():
-                room_ids.append(int(room_id))
+            map_id, sep, room_id = str(cid).rpartition(_SEGMENTS_SEPARATOR)
+            if not sep or not room_id.isdigit():
+                continue
+            if current and map_id not in current:
+                name = next(
+                    (s.name for s in self._last_seen_segments() if s.id == cid), room_id
+                )
+                map_name = self._maps[map_id].name if map_id in self._maps else map_id
+                _LOGGER.warning(
+                    'Room "%s" is on the map "%s", not on the current map of the'
+                    " robot: left out",
+                    name,
+                    map_name,
+                )
+                other_maps.append(map_name)
+                continue
+            room_ids.append(int(room_id))
         if not room_ids:
+            if other_maps:
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN,
+                    translation_key="rooms_on_other_map",
+                    translation_placeholders={"map": other_maps[0]},
+                )
             _LOGGER.warning("No valid room to clean in %s", segment_ids)
             return
         if TYPE_CHECKING:
