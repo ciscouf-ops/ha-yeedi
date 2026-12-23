@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.2.17 (in progress)
+
+### Rooms and Home Assistant areas
+- **Rooms changed in the yeedi app: Home Assistant asks to map them again.** When the robot reports other rooms than the ones associated with areas (a room split, merged or added, a new map), Settings > Repairs shows Home Assistant's notice, which opens its dialog to associate them. As in the Ecovacs integration.
+- **The rooms of the other maps stay associated with their areas.** The robot reports the rooms of its current map only: the rooms of its other maps are still listed, as last associated, unless the robot lists its maps and that map is gone. The yeedi models that answer `getMapInfo_V2` give their current map only: there, the rooms of the other maps always stay.
+- **The rooms of another map are left out of a cleaning**, with a warning in the log; when they all are, the action says to switch the robot to that map first. Before, the robot got their room numbers, which on its current map are other rooms.
+- **Room names of the right map.** With rooms of several maps associated with areas, room 1 of a map no longer takes the area name of room 1 of another map.
+
+### Account without robot (#12)
+- **Said in the setup form**, as a local server already was: a yeedi account that lists no robot gets an error at once, with what to check (the robot in the yeedi app with this account, the country chosen in the app). Also after the e-mail verification code.
+- **A notice in Settings > Repairs** for an entry already set up, until the robot shows up.
+- **The diagnostics say what the two robot lists of the account answered**: how many robots and which models, or the status of an answer with no list, which deebot-client only logs at the info level.
+
+### Diagnostics
+- **The deebot-client that runs**: Home Assistant may ship a newer one than the manifest asks for.
+- **What the map answers are made of** (which fields, how many rooms, no data at all), without a coordinate, a room name or a piece of the map.
+
+### Less traffic
+- **The map card gets only what changed.** The map is sent again at every position while the robot cleans: the room outlines, walls and no-mop zones now go only when they change, and the trace as its new points. A card of an older version, still in a browser's cache, keeps getting the whole map.
+- **No position requests when the robot pushes its position**, as most models do while they move: the integration asked every 3 s on top of it.
+
 ## 0.2.16
 
 ### yeedi M12 Pro Gen2 (#13)

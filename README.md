@@ -64,7 +64,7 @@ yeedi is an Ecovacs brand: the robots speak the same protocol as the Deebots, bu
 - Switches: **continuous cleaning**, **carpet boost**, **advanced mode**, and on the robots that have them **child lock**, **obstacle avoidance (TrueDetect)**, **voice assistant**, **edge cleaning**, **multiple maps**…; numbers: **volume**, and on recent models **passes per cleaning** and **mop wash interval**. Each robot only gets the settings its model declares. A do-not-disturb schedule is not available: deebot-client does not support it yet.
 - Buttons: **relocate**, **reset** of each consumable counter, **clear the map** (disabled by default; ⚠️ it deletes the map on the robot, so in the yeedi app too, and you have to map your home again); with the *auto-empty station* option (integration → Configure): **empty the dustbin** button and **auto-empty** select
 - **Map card included**: rooms on the **walls and floor of the robot's map**, dock, robot and trace of the current cleaning, room selection by tapping the map (numbered in the order they will be cleaned, also during a cleaning, the current room in colour), zone cleaning by drawing a rectangle, **x2** to clean them twice, no-mop zones and virtual walls, recent cleanings (optional)
-- Diagnostics with the last exchanges with each robot (what it was sent and answered), and **Settings > Repairs** notices for an unknown model and for a consumable almost worn out (5 % or less)
+- Diagnostics with the last exchanges with each robot (what it was sent and answered), and **Settings > Repairs** notices for an unknown model, an account or local server without robot, rooms changed in the yeedi app, and a consumable almost worn out (5 % or less)
 
 ## Installation
 
@@ -136,6 +136,8 @@ data:
   segments:
     - "874128701_2"   # <map id>_<room id>, as listed by the entity
 ```
+
+The robot cleans the rooms of its current map only. The rooms of its other maps stay associated with their areas, and are left out of a cleaning until the robot is switched to their map. When the rooms change in the yeedi app (a room split, merged or added, a new map), **Settings > Repairs** asks to associate them again.
 
 or with the raw room ids:
 
@@ -229,7 +231,7 @@ yeedi robots only send the outline of their rooms now and then, mostly while cle
 - **"Mop only" sends the robot straight back to the dock**: the robot refuses to start without the mop plate attached (it says so out loud). Attach the plate, or pick a suction level.
 - **No "Empty the dustbin" button / auto-empty setting**: the station is optional on several models, so these entities are created only when you turn on *Auto-empty station* in the integration's options (Settings → Integrations → yeedi → Configure).
 
-**No robot found after signing in.** Check that the robot shows up in the yeedi app with the same account and country. Robots the integration does not know yet are logged at startup (`Robot … is not supported yet`): open an issue with that log line.
+**No robot found after signing in.** The setup form says so, and Settings > Repairs for an entry already set up. Check that the robot shows up in the yeedi app with the same account and country. If it does, open an issue with the diagnostics: they say what the two robot lists of the account answered. Robots the integration does not know yet are logged at startup (`Robot … is not supported yet`): open an issue with that log line.
 
 **Reporting a problem.** Settings → Devices & services → yeedi → ⋮ → *Download diagnostics*, and attach the file to the issue. It holds the last exchanges with the robot (what it was sent, what it answered), which is often enough without a debug log. Your e-mail, the robot identifiers and network details are removed, and the map holds no coordinates.
 
