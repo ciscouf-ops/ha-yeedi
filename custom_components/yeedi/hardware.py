@@ -1,11 +1,11 @@
-"""Capability sheets for Yeedi robots (950-type JSON protocol).
+"""Capability sheets for Yeedi robots.
 
-Model sheet for the yeedi vac max (class 04z443) and its siblings.
-
-Écrite le 10/11/2026 à partir de la fiche Deebot OZMO 950 (yna5xi) et de la fiche Node
-(ecovacs-deebot.js, library/models.js : 950type, spot_area, custom_area, mopping_system,
-auto_empty_station, clean_speed, map_image_supported). Vitesses : Standard / Max / Max+
-(pas de niveau silencieux sur ce modèle, comme dans l'appli yeedi).
+The 950-type sheet (yeedi vac max, class 04z443, and its siblings) was written from the
+Deebot OZMO 950 sheet of deebot-client (yna5xi) and the yeedi models of ecovacs-deebot.js
+(library/models.js: 950type, spot_area, custom_area, mopping_system, auto_empty_station,
+clean_speed, map_image_supported). Suction levels: Standard / Max / Max+ (no quiet level
+on these models, as in the yeedi app). The recent models reuse the sheet of the DEEBOT
+they are built on (see ``_on_t90_omni``).
 """
 
 from __future__ import annotations
@@ -293,8 +293,9 @@ def yeedi_950_capabilities(
 
 # Yeedi model classes using the 950-type JSON protocol, and what kind of dock they have.
 # Sources: ecovacs-deebot.js (library/models.js, KnownYeediModels) and the yeedi product pages.
-# Only the vac max has been tested with a real robot; the others share the same protocol
-# family ("QRP"/"BL_QRP" in the Ecovacs cloud) and are declared on a best-effort basis.
+# The models tested on a real robot are marked in the README; the others share the same
+# protocol family ("QRP"/"BL_QRP" in the Ecovacs cloud) and are declared on a
+# best-effort basis, with the fallbacks of ``commands`` for what they may not know.
 # The Floor 3 Station / Floor 3+ family (t5e5o6, kd0una, t6kipw, u3bsxq, rwp09o) is not
 # listed here on purpose: deebot-client ships its own, more complete sheets for them.
 #
@@ -446,7 +447,7 @@ YEEDI_MODELS: dict[str, tuple[str, str]] = {
     "p5nx9u": ("yeedi 2 hybrid", "none"),
     "vthpeg": ("yeedi mop station", "mop"),
     "zwvyi2": ("yeedi mop station pro", "mop"),
-    # Not checked on a real robot yet (issue #2): see _BASED_ON.
+    # Checked on a real robot (issue #2), on the DEEBOT T90 Omni base: see _BASED_ON.
     "4e64gs": ("yeedi M16 Infinity", "empty"),
     # Checked on a real robot (firmware 1.70.0, omni station): see _m12_pro_plus.
     "6801mm": ("yeedi M12 Pro+", "empty"),
@@ -461,7 +462,14 @@ def model_name(class_: str) -> str | None:
 
 
 def register_yeedi_models() -> None:
-    """Make the Yeedi models known to deebot-client (without shadowing its own sheets)."""
+    """Make the Yeedi models known to deebot-client, and the yeedi message readers.
+
+    deebot-client loads its own sheets only when a robot of that class shows up, so the
+    sheets registered here are the ones used for the classes of ``YEEDI_MODELS``. None of
+    them has a sheet in deebot-client (the Floor 3 family, which has, is left out), and
+    a class already in its table (loaded before, or registered at an earlier start) is
+    left as it is.
+    """
     from deebot_client import hardware  # noqa: PLC0415
     from deebot_client.messages.json import MESSAGES  # noqa: PLC0415
 

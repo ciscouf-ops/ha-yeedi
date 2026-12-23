@@ -28,6 +28,7 @@ Control your **yeedi** robot vacuum from Home Assistant: start, rooms, zones, su
 | Apr 2023 | yeedi Floor 3 Station / Floor 3+ | `t5e5o6`, `kd0una`, `t6kipw`, `u3bsxq`, `rwp09o` | mop-washing station | supported natively by deebot-client |
 | Aug 2023 | yeedi cube | `6r6dbt` | auto-empty station | ✅ tested by a user (#15) |
 | Mar 2024 | yeedi M12 Pro+ | `6801mm` | omni station | ✅ tested by a user (#6) |
+| 2024 | yeedi M12 Ultra Plus | ? | omni station | experimental mode |
 | Jun 2024 | yeedi C12 / C12 Plus / C12 Pro Plus | ? | charging dock / auto-empty station | experimental mode |
 | Sep 2024 | yeedi C12 Combo | ? | auto-empty station + stick vacuum | experimental mode |
 | Mar 2025 | yeedi S14 Plus | ? | omni station | experimental mode |
@@ -37,10 +38,12 @@ Control your **yeedi** robot vacuum from Home Assistant: start, rooms, zones, su
 | Mar 2026 | yeedi M16 Infinity | `4e64gs` | omni station (auto-empty, mop washing and drying) | ✅ tested by a user (#2) |
 | May 2026 | yeedi S20 Infinity Ultra | ? | omni station | experimental mode |
 | Jun 2026 | yeedi M12 Pro Gen2 | `8a5jkt` | omni station (auto-empty, mop washing and drying) | ✅ tested by a user (#13) |
+| Jun 2026 | yeedi C14 Pro Plus | ? | auto-empty station | experimental mode |
+| 2026 | yeedi M12 Max Plus | ? | omni station | experimental mode |
 
 Your robot works, or does not? Please open an issue with the diagnostics file (see [Troubleshooting](#troubleshooting)): a model moves to "tested" as soon as someone confirms it.
 
-Release dates are the first launch found (Europe or US), so they can differ by a few months in your country. "?" means nobody has reported the class yet: these robots are set up in **experimental mode**, from the M16 Infinity base, and some entities may stay unavailable. Please open an issue with the class shown in the log and the diagnostics, so the model can be added. The M12 Max Plus and C14 Pro Plus are announced but not sold yet.
+Release dates are the first launch found (Europe or US), so they can differ by a few months in your country. "?" means nobody has reported the class yet: these robots are set up in **experimental mode**, from the M16 Infinity base, and some entities may stay unavailable. Please open an issue with the class shown in the log and the diagnostics, so the model can be added.
 
 yeedi is an Ecovacs brand: the robots speak the same protocol as the Deebots, but the official Ecovacs integration cannot log into a yeedi account. This integration logs in with the yeedi application identity and reuses [deebot-client](https://github.com/DeebotUniverse/client.py), the library behind the official integration, with the yeedi specifics added (login, model sheets, map discovery).
 

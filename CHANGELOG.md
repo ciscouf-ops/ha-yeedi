@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.16 (in progress)
+## 0.2.16
 
 ### yeedi M12 Pro Gen2 (#13)
 - **Known model**, class `8a5jkt`, on the M16 Infinity base (DEEBOT T90 Omni): tested by a user on firmware 1.13.0, every setting of the app works. It no longer starts in experimental mode.
@@ -12,6 +12,14 @@
 - **Mop pad among the cube's consumables** (`roundMop`, which it reports in `getLifeSpan`): lifespan sensor and reset button, as on the M12 Pro+.
 - **No more "Could not parse getMapTrace" on the trace the robot pushes.** The vac 2 pro and the cube push `onMapTrace_V2` with `info` / `infoSize`, which deebot-client read with its `getMapTrace` reader (a warning at every map refresh, #9 and #15). 0.2.15 only accepted that form as the answer to the command; the pushed message is now read the same way.
 - **A command the robot leaves unanswered now runs its fallback.** The yeedi cube answers `{"ret": "ok", "resp": null}` to the commands it does not know, where other robots refuse with a code ("rcp not support"): the fallbacks never ran there, and deebot-client logged "Could not parse" instead. Such an answer is now taken as "not supported": the station is emptied with `setAutoEmpty act:start` (the yeedi vac station way) and a cleaning sent with `clean_V2` goes on with `clean`, at once instead of after the 25-second check. Only the cube has been seen answering so far.
+
+### Other
+- **More models listed:** M12 Ultra Plus, C14 Pro Plus and M12 Max Plus, all on sale now: they start in experimental mode until someone reports them.
+
+### Development
+- **Tests on Home Assistant's own test plugin** (`pytest-homeassistant`), which replaces the retired `pytest-homeassistant-custom-component`: the tests ran on Home Assistant 2026.10, below the 2026.11 this integration needs. CI now tests the oldest supported Home Assistant (2026.11) and the latest one, each with the deebot-client it ships and the versions it pins, plus the latest deebot-client as an early warning.
+- **The yeedi login is tested** against a fake yeedi cloud: yeedi servers, yeedi app keys and organisation. It replaces private methods of deebot-client, and a renamed one would have sent every login to Ecovacs after a Home Assistant update. A second test names every private part of deebot-client ha-yeedi uses, so the weekly CI run says what moved.
+- The release workflow fails when the tag and `manifest.json` do not give the same version.
 
 ## 0.2.15
 
