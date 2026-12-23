@@ -25,14 +25,47 @@ jobs:
           category: integration
 
   tests:
-    name: Tests
+    name: Tests (HA ${{ matrix.ha }}, deebot-client ${{ matrix.deebot }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest Home Assistant supported (hacs.json; 2026.11.0 has no release of
+          # the test plugin), with the deebot-client it ships.
+          - ha: "2026.11.1"
+            deebot: shipped
+          # The latest Home Assistant with the deebot-client it ships: what users run.
+          - ha: latest
+            deebot: shipped
+          # The latest deebot-client, before Home Assistant ships it: an early warning.
+          - ha: latest
+            deebot: latest
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
           python-version: "3.14"
-      - run: pip install -r requirements_test.txt
+      - name: Install Home Assistant's test plugin
+        env:
+          HA: ${{ matrix.ha }}
+        run: |
+          if [ "$HA" = latest ]; then plugin=pytest-homeassistant; else plugin="pytest-homeassistant==$HA"; fi
+          echo "PLUGIN=$plugin" >> "$GITHUB_ENV"
+          pip install "$plugin"
+      - name: Install the requirements with the versions Home Assistant pins
+        env:
+          DEEBOT: ${{ matrix.deebot }}
+        run: |
+          ha_dir=$(python -c "import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).parent)")
+          if [ "$DEEBOT" = latest ]; then
+            deebot=deebot-client
+          else
+            # The deebot-client of Home Assistant's own Ecovacs integration.
+            deebot=$(python -c "import json, sys; print(next(r for r in json.load(open(sys.argv[1]))['requirements'] if r.startswith('deebot-client')))" "$ha_dir/components/ecovacs/manifest.json")
+          fi
+          pip install -c "$ha_dir/package_constraints.txt" -r requirements_test.txt "$PLUGIN" "$deebot"
+          python -c "import homeassistant.const as c, importlib.metadata as m; print('Home Assistant', c.__version__, '- deebot-client', m.version('deebot-client'))"
       - run: python -m pytest -q
 
   card:

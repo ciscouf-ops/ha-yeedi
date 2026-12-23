@@ -1,5 +1,5 @@
-pytest-homeassistant-custom-component
+# Home Assistant's own test plugin: its version is the Home Assistant the tests run on.
+# CI installs it together with the versions Home Assistant pins
+# (homeassistant/package_constraints.txt): see .github/workflows/validate.yml.
+pytest-homeassistant
 deebot-client>=18.7.0
-# habluetooth 10 dropped util.recover_adapter, which the test plugin still patches
-# (every test errors). Lift once pytest-homeassistant-custom-component follows.
-habluetooth<10

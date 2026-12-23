@@ -176,11 +176,18 @@ def test_device_model_comes_from_the_model_table() -> None:
         button.YeediLifeSpanButton,
         [d for d in button.LIFESPAN_DESCRIPTIONS if d.key == "reset_lifespan_dust_bag"],
     )
-    assert entity.device_info["model"] == "yeedi M12 Pro+"
-    assert entity.device_info["model_id"] == "6801mm"
+    assert _info(entity, "model") == "yeedi M12 Pro+"
+    assert _info(entity, "model_id") == "6801mm"
     # An unknown class keeps the cloud name.
     device.device_info = {**device.device_info, "class": "zzzzzz"}
-    assert entity.device_info["model"] == "yeedi"
+    assert _info(entity, "model") == "yeedi"
+
+
+def _info(entity, key: str):  # noqa: ANN001, ANN202
+    """A field of the entity's device info: a dataclass since Home Assistant 2026.12,
+    a dict before (reading it as a dict is deprecated there)."""
+    info = entity.device_info
+    return info[key] if isinstance(info, dict) else getattr(info, key)
 
 
 def test_every_lifespan_entity_is_named_in_every_language() -> None:
