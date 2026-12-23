@@ -1,11 +1,11 @@
-"""Capability sheets for Yeedi robots (950-type JSON protocol).
+"""Capability sheets for Yeedi robots.
 
-Model sheet for the yeedi vac max (class 04z443) and its siblings.
-
-Écrite le 10/11/2026 à partir de la fiche Deebot OZMO 950 (yna5xi) et de la fiche Node
-(ecovacs-deebot.js, library/models.js : 950type, spot_area, custom_area, mopping_system,
-auto_empty_station, clean_speed, map_image_supported). Vitesses : Standard / Max / Max+
-(pas de niveau silencieux sur ce modèle, comme dans l'appli yeedi).
+The 950-type sheet (yeedi vac max, class 04z443, and its siblings) was written from the
+Deebot OZMO 950 sheet of deebot-client (yna5xi) and the yeedi models of ecovacs-deebot.js
+(library/models.js: 950type, spot_area, custom_area, mopping_system, auto_empty_station,
+clean_speed, map_image_supported). Suction levels: Standard / Max / Max+ (no quiet level
+on these models, as in the yeedi app). The recent models reuse the sheet of the DEEBOT
+they are built on (see ``_on_t90_omni``).
 """
 
 from __future__ import annotations
@@ -54,7 +54,6 @@ from deebot_client.commands.json.fan_speed import GetFanSpeed, SetFanSpeed
 from deebot_client.commands.json.life_span import GetLifeSpan, ResetLifeSpan
 from deebot_client.commands.json.map import (
     GetMajorMap,
-    GetMapSet,
     GetMinorMap,
     SetMajorMap,
 )
@@ -110,6 +109,7 @@ from deebot_client.hardware import cgkjbx as _deebot_t90_pro_omni
 
 from .commands import (
     CleanAreaOrCleanAreaV2,
+    CleanAreaV2OrCleanArea,
     CleanOrCleanV2,
     CleanV2OrClean,
     EmptyDustbin,
@@ -117,7 +117,9 @@ from .commands import (
     GetCleanInfoV2Job,
     GetLifeSpanOrEach,
     GetMapInfoV2,
+    GetMapSetOrV2,
     GetMapTraceOrInfo,
+    GetYeediMapSetV2,
     PlanSpotAreaV2,
     SpotAreaOrFreeCleanV2,
     OnYeediMapInfoV2,
@@ -156,12 +158,26 @@ def yeedi_950_capabilities(
     act_start: bool = False,
     clean_v2_first: bool = False,
     multi_map: bool = True,
+    map_set_v2: bool = False,
+    round_mop: bool = False,
+    plain_spot_area: bool = False,
 ) -> StaticDeviceInfo:
     """Return the capabilities of a Yeedi 950-type robot.
 
     With ``clean_v2_first`` cleaning is sent with ``clean_V2`` first, then ``clean`` if
     the robot does not know it: some robots answer "ok" to ``clean`` and do nothing.
+    The rooms (ids and names) are asked with ``getMapSet``, then ``getMapSet_V2`` if the
+    robot leaves it unanswered; with ``map_set_v2`` ``getMapSet_V2`` comes first, the
+    only form some robots answer (the yeedi cube). Their outlines come with
+    ``onMapInfo_V2`` either way. With ``round_mop`` the mop pad is among the consumables. With
+    ``plain_spot_area`` a room cleaning is ``clean_V2`` ``spotArea`` with the type and
+    the rooms alone, as the yeedi app sends it to the cube (issue #15): the full
+    payload of ``PlanSpotAreaV2`` (the vac 2 pro way) is answered "ok" and ignored.
     """
+    components = [LifeSpan.BRUSH, LifeSpan.FILTER, LifeSpan.SIDE_BRUSH]
+    if round_mop:
+        components.append(LifeSpan.ROUND_MOP)
+    map_set = GetYeediMapSetV2 if map_set_v2 else GetMapSetOrV2
     return StaticDeviceInfo(
         DataType.JSON,
         Capabilities(
@@ -175,7 +191,8 @@ def yeedi_950_capabilities(
                 # clean, or clean_V2 on a robot that only knows the latter
                 # (clean_V2 first on the robots of _CLEAN_V2_FIRST).
                 action=CapabilityCleanAction(
-                    command=CleanV2OrClean, area=PlanSpotAreaV2
+                    command=CleanV2OrClean,
+                    area=CleanAreaV2OrCleanArea if plain_spot_area else PlanSpotAreaV2,
                 )
                 if clean_v2_first
                 else CapabilityCleanAction(
@@ -203,15 +220,15 @@ def yeedi_950_capabilities(
                 ),
             ),
             life_span=CapabilityLifeSpan(
-                types=(LifeSpan.BRUSH, LifeSpan.FILTER, LifeSpan.SIDE_BRUSH),
+                types=tuple(components),
                 event=LifeSpanEvent,
-                get=[
-                    GetLifeSpan([LifeSpan.BRUSH, LifeSpan.FILTER, LifeSpan.SIDE_BRUSH])
-                ],
+                get=[GetLifeSpan(components)],
                 reset=ResetLifeSpan,
             ),
             map=CapabilityMap(
-                cached_info=CapabilityEvent(CachedMapInfoEvent, [GetMapInfoV2()]),
+                cached_info=CapabilityEvent(
+                    CachedMapInfoEvent, [GetMapInfoV2(map_set=map_set)]
+                ),
                 changed=CapabilityEvent(MapChangedEvent, []),
                 clear=CapabilityExecute(ClearMap),
                 major=CapabilitySet(MajorMapEvent, [GetMajorMap()], SetMajorMap),
@@ -225,8 +242,8 @@ def yeedi_950_capabilities(
                 ),
                 position=CapabilityEvent(PositionsEvent, [GetPos()]),
                 relocation=CapabilityExecute(SetRelocationState),
-                rooms=CapabilityEvent(RoomsEvent, [GetMapInfoV2()]),
-                set=CapabilityExecute(GetMapSet),
+                rooms=CapabilityEvent(RoomsEvent, [GetMapInfoV2(map_set=map_set)]),
+                set=CapabilityExecute(map_set),
                 trace=CapabilityEvent(
                     MapTraceEvent, [GetMapTraceOrInfo()]
                 ),
@@ -276,8 +293,9 @@ def yeedi_950_capabilities(
 
 # Yeedi model classes using the 950-type JSON protocol, and what kind of dock they have.
 # Sources: ecovacs-deebot.js (library/models.js, KnownYeediModels) and the yeedi product pages.
-# Only the vac max has been tested with a real robot; the others share the same protocol
-# family ("QRP"/"BL_QRP" in the Ecovacs cloud) and are declared on a best-effort basis.
+# The models tested on a real robot are marked in the README; the others share the same
+# protocol family ("QRP"/"BL_QRP" in the Ecovacs cloud) and are declared on a
+# best-effort basis, with the fallbacks of ``commands`` for what they may not know.
 # The Floor 3 Station / Floor 3+ family (t5e5o6, kd0una, t6kipw, u3bsxq, rwp09o) is not
 # listed here on purpose: deebot-client ships its own, more complete sheets for them.
 #
@@ -295,6 +313,18 @@ _EMPTY_WITH_ACT = {"mnx7f4"}
 # after it on the same protocol get the same order (vac 2, sold with the vac 2 pro, and
 # the cube): if one of them does not know clean_V2, ``clean`` is sent instead.
 _CLEAN_V2_FIRST = {"aaxesz", "9t30w8", "6r6dbt"}
+# Robots that only give their rooms (ids and names) to ``getMapSet_V2``: the yeedi cube
+# (issue #15) leaves ``getMapSet`` unanswered, and pushes ``onMapSet_V2`` like the
+# recent DEEBOTs; its outlines come with ``onMapInfo_V2`` as on the other yeedi. The
+# vac 2 pro pushes ``onMapSet_V2`` too but answers ``getMapSet`` (issue #9 logs).
+_MAP_SET_V2 = {"6r6dbt"}
+# Robots that take a room cleaning as the app sends it to them, ``clean_V2`` with
+# ``{"type": "spotArea", "value": "<rooms>"}`` and nothing else (issue #15, debug log
+# of the app): the cube answers "ok" to the full payload of the vac 2 pro and stays put.
+_PLAIN_SPOT_AREA = {"6r6dbt"}
+# Robots with a mop pad among their consumables (the cube answers ``roundMop`` in
+# ``getLifeSpan`` without being asked, issue #15).
+_ROUND_MOP = {"6r6dbt"}
 # Robots without the yeedi "mop only" setting (setMopMute answered errno 500 on the
 # vac 2 pro, issue #9): the suction has no "mop only" level there.
 NO_MOP_ONLY = {"aaxesz"}
@@ -339,12 +369,17 @@ def _on_t90_omni(
             for command in caps.state.get
         ],
     )
+    # The rooms with ha-yeedi's reader: the T90 asks them with getMapSet_V2 (at start
+    # and on every onMapSet_V2), and a yeedi may answer 9 fields per room, as the cube
+    # does (issue #15), where deebot-client knows 10 to 12; those are left to it.
+    map_ = replace(caps.map, set=CapabilityExecute(GetYeediMapSetV2))
     return replace(
         info,
         capabilities=replace(
             caps,
             clean=replace(caps.clean, action=action),
             life_span=life_span,
+            map=map_,
             state=state,
             station=station,
         ),
@@ -398,7 +433,10 @@ def experimental_device_info() -> StaticDeviceInfo:
     )
 
 
-_BASED_ON = {"4e64gs": _m16_infinity, "6801mm": _m12_pro_plus}
+# The M12 Pro Gen2 (class 8a5jkt, firmware 1.13.0, issue #13) answers like the M16
+# Infinity: getCachedMapInfo, getMapSet_V2, quiet suction, water 0-50; every setting
+# of the app works on that base, nothing to narrow.
+_BASED_ON = {"4e64gs": _m16_infinity, "6801mm": _m12_pro_plus, "8a5jkt": _m16_infinity}
 YEEDI_MODELS: dict[str, tuple[str, str]] = {
     "04z443": ("yeedi vac max", "empty"),  # station sold separately: entities behind the option
     "h041es": ("yeedi vac hybrid", "empty"),
@@ -409,10 +447,12 @@ YEEDI_MODELS: dict[str, tuple[str, str]] = {
     "p5nx9u": ("yeedi 2 hybrid", "none"),
     "vthpeg": ("yeedi mop station", "mop"),
     "zwvyi2": ("yeedi mop station pro", "mop"),
-    # Not checked on a real robot yet (issue #2): see _BASED_ON.
+    # Checked on a real robot (issue #2), on the DEEBOT T90 Omni base: see _BASED_ON.
     "4e64gs": ("yeedi M16 Infinity", "empty"),
     # Checked on a real robot (firmware 1.70.0, omni station): see _m12_pro_plus.
     "6801mm": ("yeedi M12 Pro+", "empty"),
+    # Checked on a real robot (firmware 1.13.0, issue #13), on the M16 Infinity base.
+    "8a5jkt": ("yeedi M12 Pro Gen2", "empty"),
 }
 
 
@@ -422,11 +462,23 @@ def model_name(class_: str) -> str | None:
 
 
 def register_yeedi_models() -> None:
-    """Make the Yeedi models known to deebot-client (without shadowing its own sheets)."""
+    """Make the Yeedi models known to deebot-client, and the yeedi message readers.
+
+    deebot-client loads its own sheets only when a robot of that class shows up, so the
+    sheets registered here are the ones used for the classes of ``YEEDI_MODELS``. None of
+    them has a sheet in deebot-client (the Floor 3 family, which has, is left out), and
+    a class already in its table (loaded before, or registered at an earlier start) is
+    left as it is.
+    """
     from deebot_client import hardware  # noqa: PLC0415
     from deebot_client.messages.json import MESSAGES  # noqa: PLC0415
 
     MESSAGES[OnYeediMapInfoV2.NAME] = OnYeediMapInfoV2
+    # The trace the vac 2 pro and the cube push (``onMapTrace_V2``, with ``info`` /
+    # ``infoSize``) is read by deebot-client's ``getMapTrace`` reader, which does not
+    # know that form (a warning at every refresh, issues #9 and #15): read it as the
+    # answer to ``getMapTrace`` is, and left aside.
+    MESSAGES["onMapTrace"] = GetMapTraceOrInfo
     for model, (_name, dock) in YEEDI_MODELS.items():
         if model not in hardware._DEVICES:  # noqa: SLF001
             hardware._DEVICES[model] = (  # noqa: SLF001
@@ -437,6 +489,9 @@ def register_yeedi_models() -> None:
                     act_start=model in _EMPTY_WITH_ACT,
                     clean_v2_first=model in _CLEAN_V2_FIRST,
                     multi_map=model not in _NO_MULTI_MAP,
+                    map_set_v2=model in _MAP_SET_V2,
+                    round_mop=model in _ROUND_MOP,
+                    plain_spot_area=model in _PLAIN_SPOT_AREA,
                 )
             )
         hardware._NOT_FOUND.discard(model)  # noqa: SLF001

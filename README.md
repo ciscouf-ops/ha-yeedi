@@ -26,8 +26,9 @@ Control your **yeedi** robot vacuum from Home Assistant: start, rooms, zones, su
 | May 2022 | yeedi vac 2 pro | `aaxesz` | auto-empty station (optional bundle) | ✅ tested by a user (#8) |
 | 2022 | yeedi mop station pro | `vthpeg`, `zwvyi2` | mop-washing station | declared, not tried yet |
 | Apr 2023 | yeedi Floor 3 Station / Floor 3+ | `t5e5o6`, `kd0una`, `t6kipw`, `u3bsxq`, `rwp09o` | mop-washing station | supported natively by deebot-client |
-| Aug 2023 | yeedi cube | `6r6dbt` | auto-empty station | declared, not tried yet |
+| Aug 2023 | yeedi cube | `6r6dbt` | auto-empty station | ✅ tested by a user (#15) |
 | Mar 2024 | yeedi M12 Pro+ | `6801mm` | omni station | ✅ tested by a user (#6) |
+| 2024 | yeedi M12 Ultra Plus | ? | omni station | experimental mode |
 | Jun 2024 | yeedi C12 / C12 Plus / C12 Pro Plus | ? | charging dock / auto-empty station | experimental mode |
 | Sep 2024 | yeedi C12 Combo | ? | auto-empty station + stick vacuum | experimental mode |
 | Mar 2025 | yeedi S14 Plus | ? | omni station | experimental mode |
@@ -36,11 +37,13 @@ Control your **yeedi** robot vacuum from Home Assistant: start, rooms, zones, su
 | Sep 2025 | yeedi S20 Infinity | ? | omni station | experimental mode |
 | Mar 2026 | yeedi M16 Infinity | `4e64gs` | omni station (auto-empty, mop washing and drying) | ✅ tested by a user (#2) |
 | May 2026 | yeedi S20 Infinity Ultra | ? | omni station | experimental mode |
-| Jun 2026 | yeedi M12 Pro Gen2 | `8a5jkt` | omni station | experimental mode, reported (#13) |
+| Jun 2026 | yeedi M12 Pro Gen2 | `8a5jkt` | omni station (auto-empty, mop washing and drying) | ✅ tested by a user (#13) |
+| Jun 2026 | yeedi C14 Pro Plus | ? | auto-empty station | experimental mode |
+| 2026 | yeedi M12 Max Plus | ? | omni station | experimental mode |
 
 Your robot works, or does not? Please open an issue with the diagnostics file (see [Troubleshooting](#troubleshooting)): a model moves to "tested" as soon as someone confirms it.
 
-Release dates are the first launch found (Europe or US), so they can differ by a few months in your country. "?" means nobody has reported the class yet: these robots are set up in **experimental mode**, from the M16 Infinity base, and some entities may stay unavailable. Please open an issue with the class shown in the log and the diagnostics, so the model can be added. The M12 Max Plus and C14 Pro Plus are announced but not sold yet.
+Release dates are the first launch found (Europe or US), so they can differ by a few months in your country. "?" means nobody has reported the class yet: these robots are set up in **experimental mode**, from the M16 Infinity base, and some entities may stay unavailable. Please open an issue with the class shown in the log and the diagnostics, so the model can be added.
 
 yeedi is an Ecovacs brand: the robots speak the same protocol as the Deebots, but the official Ecovacs integration cannot log into a yeedi account. This integration logs in with the yeedi application identity and reuses [deebot-client](https://github.com/DeebotUniverse/client.py), the library behind the official integration, with the yeedi specifics added (login, model sheets, map discovery).
 
@@ -55,7 +58,7 @@ yeedi is an Ecovacs brand: the robots speak the same protocol as the Deebots, bu
 - Sensors: battery, **problem** (what is wrong, in words: stuck, brush tangled, dustbin full, dock not found…, with the robot code as an attribute), error code, area and duration of the last cleaning, totals, consumables (main brush, filter, side brush, and on the robots that report them: dust bag, mop pad, cleaning solution, mop washing tray, strainer, station maintenance)
 - **Last cleaning** sensor: when the last cleaning ended, with its duration, area, the rooms in the order they were cleaned and whether it finished on the dock; the last 10 cleanings are in its `history` attribute. Recorded by ha-yeedi from the moment you install this version.
 - **Cleaning ended** event: fires `finished` (back on the dock) or `stopped`, with the same details, for a notification at the end of a cleaning (trigger on the state of the event entity)
-- Mop-washing stations (M16 Infinity, M12 Pro+): "Wash the mop" and "Dry the mop" buttons, and "Clean water tank empty" and "Dirty water tank full" problem sensors. The station measures no water level, it only reports these as errors.
+- Mop-washing stations (M16 Infinity, M12 Pro+, M12 Pro Gen2): "Wash the mop" and "Dry the mop" buttons, and "Clean water tank empty" and "Dirty water tank full" problem sensors. The station measures no water level, it only reports these as errors.
 - During a cleaning: **current room**, **remaining time** and **estimated end** sensors, learned from the time the robot spent in each room on previous cleanings (the map card shows them under the controls, with a progress bar)
 - Selects: **suction power** (Standard / Max / Max+ / mop only), **water flow level**, **cleaning mode** (vacuum, mop, both, mop after vacuum; recent models), **active map** (robots that keep one map per floor)
 - Switches: **continuous cleaning**, **carpet boost**, **advanced mode**, and on the robots that have them **child lock**, **obstacle avoidance (TrueDetect)**, **voice assistant**, **edge cleaning**, **multiple maps**…; numbers: **volume**, and on recent models **passes per cleaning** and **mop wash interval**. Each robot only gets the settings its model declares. A do-not-disturb schedule is not available: deebot-client does not support it yet.
@@ -214,7 +217,7 @@ yeedi robots only send the outline of their rooms now and then, mostly while cle
 
 ## Known limitations
 
-- Only the yeedi vac max, the yeedi vac station, the yeedi M16 Infinity, the yeedi M12 Pro+ and the yeedi 2 hybrid have been tested. Other models may expose different settings or report their map differently.
+- Only the yeedi vac max, the yeedi vac station, the yeedi vac 2 pro, the yeedi cube, the yeedi M16 Infinity, the yeedi M12 Pro+, the yeedi M12 Pro Gen2 and the yeedi 2 hybrid have been tested. Other models may expose different settings or report their map differently.
 - Room names are the generic ones reported by the robot (Living room, Bedroom…). Custom names from the yeedi app are not available through the cloud API.
 - The walls and floor behind the rooms are the robot's map image, fetched when a card shows the map and after a cleaning; a robot that does not answer the image requests, or whose image has no wall (yeedi vac max: it only says where the robot went), only gets the outline of its rooms. The robot cuts the outline of a large room at about 2048 characters; such a room is rebuilt from the robot's map image when it can be, else closed with a right angle (#5).
 - The remaining time is an estimate: it starts from the room areas (1.2 min/m²) and improves with each cleaning, as the integration learns how long each room takes. A zone cleaning is estimated from its area, for one pass.

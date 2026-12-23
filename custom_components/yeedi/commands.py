@@ -35,13 +35,13 @@ from deebot_client.commands.json.common import (
     JsonCommandWithMessageHandling,
 )
 from deebot_client.commands.json.life_span import GetLifeSpan
-from deebot_client.commands.json.map import GetMapSet, GetMapTrace
-from deebot_client.events import LifeSpan, MapSetType
+from deebot_client.commands.json.map import GetMapSet, GetMapSetV2, GetMapSubSet, GetMapTrace
+from deebot_client.events import LifeSpan, MapSetType, RoomsEvent
 from deebot_client.events.base import Event
 from deebot_client.events.map import CachedMapInfoEvent, Map, MapSubsetEvent
 from deebot_client.message import HandlingResult, HandlingState, MessageBodyDataDict
 from deebot_client.messages.json.map import OnMapInfoV2
-from deebot_client.models import CleanAction
+from deebot_client.models import Room, CleanAction
 from deebot_client.rs.map import RotationAngle
 from deebot_client.rs.util import decompress_base64_data
 
@@ -60,8 +60,9 @@ class GetMapInfoV2(JsonCommandWithMessageHandling, MessageBodyDataDict):
 
     NAME = "getMapInfo_V2"
 
-    def __init__(self) -> None:
+    def __init__(self, map_set: type[GetMapSet] = GetMapSet) -> None:
         super().__init__({"type": "0"})
+        self._map_set = map_set  # the rooms are asked with it once the map id is known
 
     @classmethod
     def _handle_body(cls, event_bus: EventBus, body: dict[str, Any]) -> HandlingResult:
@@ -95,7 +96,7 @@ class GetMapInfoV2(JsonCommandWithMessageHandling, MessageBodyDataDict):
         result = super()._handle_response(event_bus, response)
         if result.state == HandlingState.SUCCESS and result.args:
             result.requested_commands.append(
-                GetMapSet(result.args["map_id"], MapSetType.ROOMS)
+                self._map_set(result.args["map_id"], MapSetType.ROOMS)
             )
         return result
 
@@ -188,6 +189,42 @@ class OnYeediMapInfoV2(OnMapInfoV2):
         return HandlingResult.success()
 
 
+class GetYeediMapSetV2(GetMapSetV2):
+    """``getMapSet_V2`` as the yeedi cube answers it (issue #15).
+
+    Its rooms come as lists of 9 fields, ``[id, name, type, ..., x, y, ...]``, where
+    deebot-client knows the 10-, 11- and 12-field forms of the DEEBOTs and otherwise
+    asks for each room with ``getMapSubSet`` (which fails: no ``msid``). The name is
+    the one given in the app; a room without one gets the name of its type (6 is a
+    bathroom, 5 a kitchen...), as deebot-client does for the older robots. The
+    outlines come with ``onMapInfo_V2``, read by ``OnYeediMapInfoV2``.
+    """
+
+    NAME = "getMapSet_V2"
+
+    @classmethod
+    def _handle_rooms_subsets(
+        cls,
+        event_bus: EventBus,
+        data: dict[str, Any],
+        subsets: list[list[str]],
+        map_id: str,
+    ) -> HandlingResult:
+        if not subsets or len(subsets[0]) != 9:
+            return super()._handle_rooms_subsets(event_bus, data, subsets, map_id)
+        rooms = []
+        for subset in subsets:
+            name = str(subset[1] or "").strip()
+            if not name:
+                try:
+                    name = GetMapSubSet._ROOM_NUM_TO_NAME.get(int(subset[2]), "")  # noqa: SLF001
+                except (TypeError, ValueError):
+                    name = ""
+            rooms.append(Room(name, int(subset[0]), ""))
+        event_bus.notify(RoomsEvent(map_id, rooms))
+        return HandlingResult.success()
+
+
 class EmptyDustbin(ExecuteCommand):
     """Empty the dustbin into the station (yeedi vac station, class mnx7f4).
 
@@ -223,11 +260,22 @@ _NOT_SUPPORTED = 20003
 _UNKNOWN_TYPE = 20011  # a clean_V2 content type the robot does not know
 
 
+def _no_answer(response: dict[str, Any]) -> bool:
+    """``{"ret": "ok", "resp": None}``: the cloud relayed the command, the robot sent
+    nothing back. The yeedi cube (6r6dbt, issue #15) answers so to every command it
+    does not know (getMapSet, getMajorMap, stationAction), where other robots refuse
+    with a code: taken as "not supported", so that the fallbacks run there too.
+    """
+    return response.get("ret") == "ok" and "resp" in response and response["resp"] is None
+
+
 def _not_supported(
     response: dict[str, Any], codes: tuple[int, ...] = (_NOT_SUPPORTED,)
 ) -> bool:
     if response.get("ret") != "ok":
         return False
+    if _no_answer(response):
+        return True
     resp = response.get("resp", response)
     body = resp.get("body") if isinstance(resp, dict) else None
     return isinstance(body, dict) and body.get("code") in codes
@@ -258,7 +306,13 @@ class _WithFallback:
     def _handle_response(
         self, event_bus: EventBus, response: dict[str, Any]
     ) -> HandlingResult:
-        result = super()._handle_response(event_bus, response)  # type: ignore[misc]
+        if _no_answer(response):
+            # Nothing for deebot-client to parse (it would log an error): the robot
+            # does not know the command, the fallback is what it needs.
+            result = HandlingResult(HandlingState.FAILED)
+            _LOGGER.debug('"%s": no answer from the robot, using the fallback', self.NAME)
+        else:
+            result = super()._handle_response(event_bus, response)  # type: ignore[misc]
         if (
             result.state == HandlingState.FAILED
             and _not_supported(response, self._FALLBACK_CODES)
@@ -269,6 +323,22 @@ class _WithFallback:
             # SUCCESS so that deebot-client runs the requested command.
             return HandlingResult(HandlingState.SUCCESS, requested_commands=[fallback])
         return result
+
+
+class GetMapSetOrV2(_WithFallback, GetMapSet):
+    """``getMapSet``, or ``getMapSet_V2`` when the robot leaves it unanswered.
+
+    For the yeedi declared on a best-effort basis: the cube (issue #15) left
+    ``getMapSet`` unanswered and only gave its rooms to ``getMapSet_V2``. The robots
+    that answer ``getMapSet`` (vac max, vac station, vac 2 pro) are not affected.
+    """
+
+    def __init__(self, mid: str, type: MapSetType | str = MapSetType.ROOMS) -> None:  # noqa: A002
+        super().__init__(mid, type)
+        self._mid, self._type = mid, type
+
+    def _fallback(self) -> Command:
+        return GetYeediMapSetV2(self._mid, self._type)
 
 
 def as_sent[C: Clean](command: C) -> C:

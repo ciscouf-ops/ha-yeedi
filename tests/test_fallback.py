@@ -145,3 +145,30 @@ def test_two_passes_reach_every_robot_family() -> None:
     assert old._args["count"] == 2
     (v2,) = old._handle_response(FakeEventBus(), NOT_SUPPORTED).requested_commands
     assert v2._args["content"]["count"] == 2
+
+
+# The yeedi cube (6r6dbt, issue #15) answers this to the commands it does not know:
+# the cloud says ok, the robot sent nothing back.
+NO_ANSWER = {"ret": "ok", "resp": None, "id": "Kizv", "payloadType": "j"}
+
+
+def test_no_answer_from_the_robot_runs_the_fallback() -> None:
+    """A cube emptying its station: stationAction unanswered, setAutoEmpty sent."""
+    command = StationActionOrEmptyDustbin(StationAction.EMPTY_DUSTBIN)
+    result = command._handle_response(FakeEventBus(), NO_ANSWER)
+    assert result.state == HandlingState.SUCCESS
+    (fallback,) = result.requested_commands
+    assert fallback.NAME == "setAutoEmpty"
+    # And a cleaning sent with clean_V2 first, as on the cube, goes on with clean.
+    result = CleanV2OrClean(CleanAction.START)._handle_response(FakeEventBus(), NO_ANSWER)
+    (fallback,) = result.requested_commands
+    assert fallback.NAME == "clean"
+
+
+def test_no_answer_counts_as_a_fallback_used() -> None:
+    """The vacuum must not watch for an ignored start: the other way was just sent."""
+    from custom_components.yeedi.commands import fallback_was_used
+
+    assert fallback_was_used(NO_ANSWER)
+    assert not fallback_was_used(OK)
+    assert not fallback_was_used({"ret": "ok", "resp": {"header": {}, "body": {}}})

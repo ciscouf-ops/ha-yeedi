@@ -20,8 +20,10 @@ jobs:
           TAG: ${{ github.event.release.tag_name }}
         run: |
           version=$(python3 -c "import json; print(json.load(open('custom_components/yeedi/manifest.json'))['version'])")
+          # HACS shows the tag, Home Assistant the manifest: they must say the same.
           if [ "${TAG#v}" != "$version" ]; then
-            echo "::warning::Tag $TAG but manifest.json says $version"
+            echo "::error::Tag $TAG but manifest.json says $version: fix the manifest, then publish the release again"
+            exit 1
           fi
       - name: Zip the integration
         run: |
