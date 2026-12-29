@@ -52,7 +52,10 @@ USED = [
     ("deebot_client.commands.json.map", "GetMapSetV2._handle_rooms_subsets"),
     ("deebot_client.commands.json.map", "GetMapSubSet._ROOM_NUM_TO_NAME"),
     ("deebot_client.commands.json.map", "GetMapTrace._handle_body_data_dict"),
+    ("deebot_client.commands.json.map", "GetMinorMap._handle_body"),
+    ("deebot_client.commands.json.map", "GetMapSubSet._handle_body"),
     ("deebot_client.messages.json.map", "OnMapInfoV2._handle_body_data_dict"),
+    ("deebot_client.messages.json.stats", "ReportStats._handle_body_data_dict"),
     ("deebot_client.rs.util", "decompress_base64_data"),
     ("deebot_client.rs.map", "RotationAngle.from_int"),
     # device.py: the job and the log read every message the robot pushes.

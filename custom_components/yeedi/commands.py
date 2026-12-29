@@ -35,12 +35,19 @@ from deebot_client.commands.json.common import (
     JsonCommandWithMessageHandling,
 )
 from deebot_client.commands.json.life_span import GetLifeSpan
-from deebot_client.commands.json.map import GetMapSet, GetMapSetV2, GetMapSubSet, GetMapTrace
+from deebot_client.commands.json.map import (
+    GetMapSet,
+    GetMapSetV2,
+    GetMapSubSet,
+    GetMapTrace,
+    GetMinorMap,
+)
 from deebot_client.events import LifeSpan, MapSetType, RoomsEvent
 from deebot_client.events.base import Event
 from deebot_client.events.map import CachedMapInfoEvent, Map, MapSubsetEvent
 from deebot_client.message import HandlingResult, HandlingState, MessageBodyDataDict
 from deebot_client.messages.json.map import OnMapInfoV2
+from deebot_client.messages.json.stats import ReportStats
 from deebot_client.models import Room, CleanAction
 from deebot_client.rs.map import RotationAngle
 from deebot_client.rs.util import decompress_base64_data
@@ -634,6 +641,46 @@ class GetMapTraceOrInfo(GetMapTrace):
     ) -> HandlingResult:
         if "totalCount" not in data and "infoSize" in data:
             return HandlingResult.success()
+        return super()._handle_body_data_dict(event_bus, data)
+
+
+class _EmptyBodyAccepted:
+    """Mixin: a message with an empty body says nothing, and is left aside.
+
+    The yeedi vac station (class mnx7f4, firmware 1.2.9) pushes ``getMinorMap`` and
+    ``getMapSubSet`` with ``"body": {}`` at the end of a cleaning, which deebot-client
+    logged as a bug. A body with a code or data is still read by deebot-client.
+    """
+
+    @classmethod
+    def _handle_body(cls, event_bus: EventBus, body: dict[str, Any]) -> HandlingResult:
+        if not body:
+            return HandlingResult.success()
+        return super()._handle_body(event_bus, body)
+
+
+class PushedMinorMap(_EmptyBodyAccepted, GetMinorMap):
+    """``getMinorMap`` as the robot pushes it, sometimes with nothing in it."""
+
+
+class PushedMapSubSet(_EmptyBodyAccepted, GetMapSubSet):
+    """``getMapSubSet`` as the robot pushes it, sometimes with nothing in it."""
+
+
+class YeediReportStats(ReportStats):
+    """``reportStats`` of the robots that give no cleaning id (``cid``).
+
+    The yeedi vac station (class mnx7f4, firmware 1.2.9) leaves ``cid`` out, which
+    deebot-client requires (``KeyError: 'cid'``, the report was lost). The start time
+    of the cleaning, which it does send, tells one cleaning from another as well.
+    """
+
+    @classmethod
+    def _handle_body_data_dict(
+        cls, event_bus: EventBus, data: dict[str, Any]
+    ) -> HandlingResult:
+        if "cid" not in data:
+            data = {**data, "cid": str(data.get("start", ""))}
         return super()._handle_body_data_dict(event_bus, data)
 
 
