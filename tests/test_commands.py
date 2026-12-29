@@ -11,6 +11,7 @@ from deebot_client.events import MapSetType
 from deebot_client.events.map import MapInfoEvent, MapSubsetEvent
 from deebot_client.message import HandlingState
 from deebot_client.messages.json import MESSAGES
+import pytest
 
 from custom_components.yeedi.commands import OnYeediMapInfoV2
 from custom_components.yeedi.hardware import register_yeedi_models
@@ -114,3 +115,50 @@ def test_cut_outline_replaced_by_the_complete_walls() -> None:
     info = _info([["1", "3;" + ";".join(walls)], ["2", "3;" + ";".join(dense)]])
     _state, events = _handle({"mid": "m1", "using": 1, "info": info})
     assert events == [MapSubsetEvent(3, MapSetType.ROOMS, "0,0;1000,0;1000,600;0,600;0,50")]
+
+
+def test_report_stats_without_cid_is_read() -> None:
+    """The vac station (mnx7f4) gives no cleaning id: its start time is used."""
+    from deebot_client.events import CleanJobStatus
+
+    from custom_components.yeedi.commands import YeediReportStats
+
+    data = {
+        "type": "auto", "stop": 1, "mapCount": 11, "area": 48, "time": 4969,
+        "start": "1700000000", "content": "", "stopReason": 1,
+    }
+    bus = MagicMock()
+    result = YeediReportStats.handle(bus, {"body": {"data": data}})
+    assert result.state == HandlingState.SUCCESS
+    event = bus.notify.call_args.args[0]
+    assert (event.cleaning_id, event.area, event.time) == ("1700000000", 48, 4969)
+    assert event.status is CleanJobStatus.FINISHED
+    assert "cid" not in data  # the message itself is left as it came
+
+    bus = MagicMock()
+    YeediReportStats.handle(bus, {"body": {"data": {**data, "cid": "111"}}})
+    assert bus.notify.call_args.args[0].cleaning_id == "111"
+
+
+@pytest.mark.parametrize("name", ["getMinorMap", "getMapSubSet"])
+def test_pushed_map_message_with_empty_body_is_left_aside(name: str, caplog) -> None:
+    """The vac station (mnx7f4) pushes them with nothing in them after a cleaning."""
+    register_yeedi_models()
+    reader = MESSAGES[name]
+    bus = MagicMock()
+    assert reader.handle(bus, {"body": {}}).state == HandlingState.SUCCESS
+    bus.notify.assert_not_called()
+    assert not caplog.records
+    # Anything else is still read, or reported, by deebot-client.
+    assert reader.handle(bus, {"body": {"unknown": 1}}).state == HandlingState.ERROR
+
+
+def test_pushed_minor_map_is_still_read() -> None:
+    """A piece of the map goes on to deebot-client."""
+    from deebot_client.events.map import MinorMapEvent
+
+    from custom_components.yeedi.commands import PushedMinorMap
+
+    bus = MagicMock()
+    PushedMinorMap.handle(bus, {"body": {"data": {"pieceIndex": 3, "pieceValue": "x"}}})
+    bus.notify.assert_called_once_with(MinorMapEvent(3, "x"))

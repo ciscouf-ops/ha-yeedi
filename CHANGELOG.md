@@ -17,6 +17,10 @@
 - **The deebot-client that runs**: Home Assistant may ship a newer one than the manifest asks for.
 - **What the map answers are made of** (which fields, how many rooms, no data at all), without a coordinate, a room name or a piece of the map.
 
+### End of a cleaning on the yeedi vac station
+- **No more "Could not parse reportStats" (`KeyError: 'cid'`).** The vac station (class `mnx7f4`, firmware 1.2.9) gives no cleaning id in the report it sends at the end of a cleaning, and deebot-client dropped the report: the start time of the cleaning is used as its id.
+- **No more "Could not parse getMinorMap" and "getMapSubSet" after a cleaning.** The same robot pushes them with an empty body: they are left aside.
+
 ### Less traffic
 - **The map card gets only what changed.** The map is sent again at every position while the robot cleans: the room outlines, walls and no-mop zones now go only when they change, and the trace as its new points. A card of an older version, still in a browser's cache, keeps getting the whole map.
 - **No position requests when the robot pushes its position**, as most models do while they move: the integration asked every 3 s on top of it.
