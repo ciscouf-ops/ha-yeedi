@@ -16,7 +16,13 @@ from deebot_client.messages import get_message
 import pytest
 
 from custom_components.yeedi.auth import YeediAuthClient
-from custom_components.yeedi.commands import GetMapTraceOrInfo, OnYeediMapInfoV2
+from custom_components.yeedi.commands import (
+    GetMapTraceOrInfo,
+    OnYeediMapInfoV2,
+    PushedMapSubSet,
+    PushedMinorMap,
+    YeediReportStats,
+)
 from custom_components.yeedi.hardware import (
     YEEDI_MODELS,
     register_yeedi_models,
@@ -89,6 +95,12 @@ def test_yeedi_messages_are_found_by_deebot_client() -> None:
     assert get_message("onMapInfo_V2", static) is OnYeediMapInfoV2
     # onMapTrace_V2 loses its _V2 on the way, then meets the yeedi reader.
     assert get_message("onMapTrace_V2", static) is GetMapTraceOrInfo
+    # What the vac station pushes at the end of a cleaning (#16): without these
+    # entries, the map messages would go to deebot-client's commands, and the report
+    # to its own reader.
+    assert get_message("reportStats", static) is YeediReportStats
+    assert get_message("getMinorMap", static) is PushedMinorMap
+    assert get_message("getMapSubSet", static) is PushedMapSubSet
 
 
 async def test_yeedi_models_are_found_by_deebot_client() -> None:

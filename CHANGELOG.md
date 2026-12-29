@@ -17,7 +17,7 @@
 - **The deebot-client that runs**: Home Assistant may ship a newer one than the manifest asks for.
 - **What the map answers are made of** (which fields, how many rooms, no data at all), without a coordinate, a room name or a piece of the map.
 
-### End of a cleaning on the yeedi vac station
+### End of a cleaning on the yeedi vac station (#16, #17)
 - **No more "Could not parse reportStats" (`KeyError: 'cid'`).** The vac station (class `mnx7f4`, firmware 1.2.9) gives no cleaning id in the report it sends at the end of a cleaning, and deebot-client dropped the report: the start time of the cleaning is used as its id.
 - **No more "Could not parse getMinorMap" and "getMapSubSet" after a cleaning.** The same robot pushes them with an empty body: they are left aside.
 
