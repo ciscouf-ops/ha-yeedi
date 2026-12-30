@@ -100,9 +100,14 @@ def test_yeedi_messages_are_found_by_deebot_client() -> None:
     # entries, the map messages would go to deebot-client's commands, and the report
     # to its own reader.
     assert get_message("reportStats", static) is YeediReportStats
-    assert get_message("getMinorMap", static) is PushedMinorMap
-    assert get_message("getLifeSpan", static) is PushedLifeSpan
-    assert get_message("getMapSubSet", static) is PushedMapSubSet
+    # Under every name a robot can push them with.
+    for name, reader in (
+        ("MinorMap", PushedMinorMap),
+        ("MapSubSet", PushedMapSubSet),
+        ("LifeSpan", PushedLifeSpan),
+    ):
+        for pushed in (f"get{name}", f"on{name}", f"get{name}_V2", f"on{name}_V2"):
+            assert get_message(pushed, static) is reader, pushed
 
 
 async def test_yeedi_models_are_found_by_deebot_client() -> None:

@@ -23,6 +23,7 @@
 
 ### Consumables of the yeedi vac station
 - **No more "Could not parse getLifeSpan" (`wbHeap do not support`).** The vac station (class `mnx7f4`, firmware 1.2.9) pushes a refusal (code 20003) for a consumable it does not have: it is left aside, and the main brush, filter and side brush are read as before.
+- **Also when the robot pushes these messages as `on...`.** `onMinorMap`, `onMapSubSet` and `onLifeSpan` went to deebot-client's own readers, past the ones of ha-yeedi, and were still logged as errors.
 
 ### Less traffic
 - **The map card gets only what changed.** The map is sent again at every position while the robot cleans: the room outlines, walls and no-mop zones now go only when they change, and the trace as its new points. A card of an older version, still in a browser's cache, keeps getting the whole map.
