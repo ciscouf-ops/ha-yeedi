@@ -20,6 +20,7 @@ from custom_components.yeedi.commands import (
     GetMapTraceOrInfo,
     OnYeediMapInfoV2,
     PushedMapSubSet,
+    PushedLifeSpan,
     PushedMinorMap,
     YeediReportStats,
 )
@@ -100,6 +101,7 @@ def test_yeedi_messages_are_found_by_deebot_client() -> None:
     # to its own reader.
     assert get_message("reportStats", static) is YeediReportStats
     assert get_message("getMinorMap", static) is PushedMinorMap
+    assert get_message("getLifeSpan", static) is PushedLifeSpan
     assert get_message("getMapSubSet", static) is PushedMapSubSet
 
 

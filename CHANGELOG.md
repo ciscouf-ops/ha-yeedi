@@ -21,6 +21,9 @@
 - **No more "Could not parse reportStats" (`KeyError: 'cid'`).** The vac station (class `mnx7f4`, firmware 1.2.9) gives no cleaning id in the report it sends at the end of a cleaning, and deebot-client dropped the report: the start time of the cleaning is used as its id.
 - **No more "Could not parse getMinorMap" and "getMapSubSet" after a cleaning.** The same robot pushes them with an empty body: they are left aside.
 
+### Consumables of the yeedi vac station
+- **No more "Could not parse getLifeSpan" (`wbHeap do not support`).** The vac station (class `mnx7f4`, firmware 1.2.9) pushes a refusal (code 20003) for a consumable it does not have: it is left aside, and the main brush, filter and side brush are read as before.
+
 ### Less traffic
 - **The map card gets only what changed.** The map is sent again at every position while the robot cleans: the room outlines, walls and no-mop zones now go only when they change, and the trace as its new points. A card of an older version, still in a browser's cache, keeps getting the whole map.
 - **No position requests when the robot pushes its position**, as most models do while they move: the integration asked every 3 s on top of it.

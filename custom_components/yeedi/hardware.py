@@ -123,6 +123,7 @@ from .commands import (
     PlanSpotAreaV2,
     SpotAreaOrFreeCleanV2,
     OnYeediMapInfoV2,
+    PushedLifeSpan,
     PushedMapSubSet,
     PushedMinorMap,
     StationActionOrEmptyDustbin,
@@ -483,8 +484,9 @@ def register_yeedi_models() -> None:
     # answer to ``getMapTrace`` is, and left aside.
     MESSAGES["onMapTrace"] = GetMapTraceOrInfo
     # What the vac station pushes at the end of a cleaning: its report without a
-    # cleaning id, and map messages with an empty body.
-    for reader in (YeediReportStats, PushedMinorMap, PushedMapSubSet):
+    # cleaning id, and map messages with an empty body. Also the refusal it pushes for
+    # a consumable it does not have.
+    for reader in (YeediReportStats, PushedMinorMap, PushedMapSubSet, PushedLifeSpan):
         MESSAGES[reader.NAME] = reader
     for model, (_name, dock) in YEEDI_MODELS.items():
         if model not in hardware._DEVICES:  # noqa: SLF001
