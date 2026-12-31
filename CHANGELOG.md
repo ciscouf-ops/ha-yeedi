@@ -21,7 +21,7 @@
 - **No more "Could not parse reportStats" (`KeyError: 'cid'`).** The vac station (class `mnx7f4`, firmware 1.2.9) gives no cleaning id in the report it sends at the end of a cleaning, and deebot-client dropped the report: the start time of the cleaning is used as its id.
 - **No more "Could not parse getMinorMap" and "getMapSubSet" after a cleaning.** The same robot pushes them with an empty body: they are left aside.
 
-### Consumables of the yeedi vac station
+### Consumables of the yeedi vac station (#18)
 - **No more "Could not parse getLifeSpan" (`wbHeap do not support`).** The vac station (class `mnx7f4`, firmware 1.2.9) pushes a refusal (code 20003) for a consumable it does not have: it is left aside, and the main brush, filter and side brush are read as before.
 - **Also when the robot pushes these messages as `on...`.** `onMinorMap`, `onMapSubSet` and `onLifeSpan` went to deebot-client's own readers, past the ones of ha-yeedi, and were still logged as errors.
 

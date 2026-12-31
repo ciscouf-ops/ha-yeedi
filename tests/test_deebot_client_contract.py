@@ -19,8 +19,8 @@ from custom_components.yeedi.auth import YeediAuthClient
 from custom_components.yeedi.commands import (
     GetMapTraceOrInfo,
     OnYeediMapInfoV2,
-    PushedMapSubSet,
     PushedLifeSpan,
+    PushedMapSubSet,
     PushedMinorMap,
     YeediReportStats,
 )
