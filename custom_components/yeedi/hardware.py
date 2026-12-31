@@ -488,10 +488,11 @@ def register_yeedi_models() -> None:
     # a consumable it does not have.
     MESSAGES[YeediReportStats.NAME] = YeediReportStats
     for reader in (PushedMinorMap, PushedMapSubSet, PushedLifeSpan):
-        # Pushed as ``get...`` or ``on...``: deebot-client looks an ``on...`` name it
-        # does not find here up among its own commands, not under its ``get...`` name.
-        MESSAGES[reader.NAME] = reader
-        MESSAGES["on" + reader.NAME.removeprefix("get")] = reader
+        # Pushed as ``get...``, ``on...`` or ``report...`` (the vac station ends a
+        # cleaning with ``reportMinorMap_V2`` and ``reportMapSubSet_V2``): a name not
+        # found here is looked up by deebot-client among its own commands.
+        for prefix in ("get", "on", "report"):
+            MESSAGES[prefix + reader.NAME.removeprefix("get")] = reader
     for model, (_name, dock) in YEEDI_MODELS.items():
         if model not in hardware._DEVICES:  # noqa: SLF001
             hardware._DEVICES[model] = (  # noqa: SLF001

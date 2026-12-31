@@ -106,8 +106,9 @@ def test_yeedi_messages_are_found_by_deebot_client() -> None:
         ("MapSubSet", PushedMapSubSet),
         ("LifeSpan", PushedLifeSpan),
     ):
-        for pushed in (f"get{name}", f"on{name}", f"get{name}_V2", f"on{name}_V2"):
-            assert get_message(pushed, static) is reader, pushed
+        for prefix in ("get", "on", "report"):
+            for pushed in (f"{prefix}{name}", f"{prefix}{name}_V2"):
+                assert get_message(pushed, static) is reader, pushed
 
 
 async def test_yeedi_models_are_found_by_deebot_client() -> None:
