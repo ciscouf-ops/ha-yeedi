@@ -667,6 +667,23 @@ class PushedMapSubSet(_EmptyBodyAccepted, GetMapSubSet):
     """``getMapSubSet`` as the robot pushes it, sometimes with nothing in it."""
 
 
+class PushedLifeSpan(GetLifeSpan):
+    """``getLifeSpan`` as the robot pushes it, sometimes as a refusal.
+
+    The yeedi vac station (class mnx7f4, firmware 1.2.9) pushes ``{"code": 20003,
+    "msg": "wbHeap do not support"}``, for a component it does not have and that
+    ha-yeedi does not ask it for. deebot-client logged it as a bug. A body with data,
+    or without an error code, is still read by deebot-client.
+    """
+
+    @classmethod
+    def _handle_body(cls, event_bus: EventBus, body: dict[str, Any]) -> HandlingResult:
+        if "data" not in body and body.get("code") not in (None, 0):
+            _LOGGER.debug("Pushed getLifeSpan is a refusal, left aside: %s", body)
+            return HandlingResult(HandlingState.FAILED)
+        return super()._handle_body(event_bus, body)
+
+
 class YeediReportStats(ReportStats):
     """``reportStats`` of the robots that give no cleaning id (``cid``).
 

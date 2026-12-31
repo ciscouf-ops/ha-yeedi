@@ -153,6 +153,36 @@ def test_pushed_map_message_with_empty_body_is_left_aside(name: str, caplog) -> 
     assert reader.handle(bus, {"body": {"unknown": 1}}).state == HandlingState.ERROR
 
 
+def test_pushed_life_span_refusal_is_left_aside(caplog) -> None:
+    """The vac station (mnx7f4) pushes a refusal for a consumable it does not have."""
+    register_yeedi_models()
+    reader = MESSAGES["getLifeSpan"]
+    bus = MagicMock()
+    payload = (
+        b'{"header":{"pri":1,"tzm":480,"ts":"1700000000000","ver":"0.0.1",'
+        b'"fwVer":"1.2.9","hwVer":"0.1.1"},'
+        b'"body":{"code":20003,"msg":"wbHeap do not support"}}'
+    )
+    assert reader.handle(bus, payload).state == HandlingState.FAILED
+    assert not [r for r in caplog.records if r.levelname in ("WARNING", "ERROR")]
+    # Anything else is still read, or reported, by deebot-client.
+    assert reader.handle(bus, {"body": {"unknown": 1}}).state == HandlingState.ERROR
+
+
+def test_pushed_life_span_is_still_read() -> None:
+    """The consumables the robot has go on to deebot-client."""
+    from deebot_client.events import LifeSpan, LifeSpanEvent
+
+    register_yeedi_models()
+    bus = MagicMock()
+    data = [{"type": "heap", "left": 3600, "total": 7200}]
+    result = MESSAGES["getLifeSpan"].handle(
+        bus, {"body": {"code": 0, "msg": "ok", "data": data}}
+    )
+    assert result.state == HandlingState.SUCCESS
+    bus.notify.assert_called_once_with(LifeSpanEvent(LifeSpan.FILTER, 50.0, 3600))
+
+
 def test_pushed_minor_map_is_still_read() -> None:
     """A piece of the map goes on to deebot-client."""
     from deebot_client.events.map import MinorMapEvent
